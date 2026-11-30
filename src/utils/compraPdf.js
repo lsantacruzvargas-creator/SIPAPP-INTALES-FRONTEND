@@ -20,7 +20,7 @@ export const ESTILO_TABLA = {
 export async function encabezado(doc, titulo, codigo, fecha) {
   const emisorRes = await fetchAuth("/cotizaciones/emisor");
   const emisor = emisorRes.ok ? await emisorRes.json() : { ruc: "", razonSocial: "" };
-  const logo = await cargarImagen("/assets/logos/intales_logo.png");
+  const logo = await cargarImagen("/assets/logos/intales_logo.jpeg");
   const PAGE_W = doc.internal.pageSize.getWidth();
 
   if (logo) {

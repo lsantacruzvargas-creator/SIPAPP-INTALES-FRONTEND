@@ -128,7 +128,7 @@ export const exportarCotizacionPdf = async (cotizacion) => {
   const emisor = emisorRes.ok ? await emisorRes.json() : { ruc: "", razonSocial: "" };
 
   const [logoIntales, logoGrupoLexacaucho, logoBcp, ...imagenesItems] = await Promise.all([
-    cargarImagen("/assets/logos/intales_logo.png"),
+    cargarImagen("/assets/logos/intales_logo.jpeg"),
     cargarImagen("/assets/logos/grupo_lexacaucho.png"),
     cargarImagen("/assets/logos/bcp_logo_intales.png"),
     ...items.map((item) => cargarImagenProtegida(item.imagenes?.[0])),

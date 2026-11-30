@@ -36,7 +36,7 @@ export async function generarGuiaPdf(guia) {
   const CONTENT_W = PAGE_W - M * 2;
 
   const [logo, qr] = await Promise.all([
-    cargarImagen("/assets/logos/intales_logo.png"),
+    cargarImagen("/assets/logos/intales_logo.jpeg"),
     QRCode.toDataURL(g.sunat.linkSunat, { margin: 0, errorCorrectionLevel: "M", width: 400 }),
   ]);
   doc.setTextColor(0);

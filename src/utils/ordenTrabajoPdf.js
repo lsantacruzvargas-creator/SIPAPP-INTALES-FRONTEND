@@ -23,7 +23,7 @@ export const exportarOrdenTrabajoPdf = async (ot) => {
 
   const urlsImagenes = (ot.imagenes || []).slice(0, MAX_IMAGENES);
   const [logoIntales, ...imagenes] = await Promise.all([
-    cargarImagen("/assets/logos/intales_logo.png"),
+    cargarImagen("/assets/logos/intales_logo.jpeg"),
     ...urlsImagenes.map(cargarImagenProtegida),
   ]);
 

@@ -7,7 +7,7 @@ plantilla real de cotización de Intales, el 2026-09-10. Usados por
 `Frontend/src/utils/cotizacionPdf.js` (ver
 `docs/superpowers/specs/2026-09-10-cotizacion-intales-design.md`):
 
-- `intales_logo.png` — logo de Intales ("INGENIERÍA Y METALMECÁNICA
+- `intales_logo.jpeg` (antes `intales_logo.png`, reemplazado 2026-11-30 por la versión de alta resolución) — logo de Intales ("INGENIERÍA Y METALMECÁNICA
   ESPECIALIZADA"). Esquina superior izquierda del encabezado, el más grande
   de los 4.
 - `lexacaucho_logo.jpeg`, `majuflex_logo.png`, `rodilex_logo.png` — logos de
@@ -41,3 +41,9 @@ de la UI (no en el PDF de cotización).
 No hace falta reiniciar nada: al estar en `public/`, Vite los sirve tal
 cual en `/assets/logos/...`. Si algún archivo no está presente, la
 exportación de PDF simplemente omite ese logo (no rompe la descarga).
+
+## Marcas del grupo (2026-11-30)
+
+`lexacaucho_completo.jpeg`, `rodilex_completo.jpeg` y `majuflex_completo.jpeg` (más `intales_logo.jpeg`):
+tira de las 4 marcas sobre la doble línea del pie de la factura (`facturaPdf.js`). Recortadas y con el
+fondo gris claro llevado a blanco a partir de los originales que el usuario dejó en la raíz.

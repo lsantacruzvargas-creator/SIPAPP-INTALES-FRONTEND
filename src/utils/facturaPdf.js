@@ -6,11 +6,24 @@ import { BANCOS, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion } from "./catalogosSunat";
 
 // Formato copiado del facturaPdf.js de SIPAPP-HUAQUIAN, con el logo y las
-// cuentas de Intales (las mismas de la cotización) y sin marca de agua ni
-// tira de marcas al pie.
+// cuentas de Intales (las mismas de la cotización), marca de agua de Intales y
+// la tira de las 4 marcas del grupo sobre la doble línea del pie (oculta por ahora).
 const AZUL = [217, 226, 243]; // encabezados de tabla
 const GRIS = [242, 242, 242]; // celdas de etiqueta
 const M = 14;
+
+const DIRECCION_EMISOR = "Dirección: Calle Las Fraguas Nro. 190, Urb. Naranjal Industrial, Independencia, Lima, Lima";
+const MOSTRAR_MARCAS_PIE = false;
+
+const MARCAS_GRUPO = [
+  "/assets/logos/intales_logo.jpeg",
+  "/assets/logos/lexacaucho_completo.jpeg",
+  "/assets/logos/rodilex_completo.jpeg",
+  "/assets/logos/majuflex_completo.jpeg",
+];
+const ALTO_MARCA = 10;
+const ESPACIO_MARCA = 10;
+const ANCHO_MARCA_AGUA = 120;
 
 const CUENTAS = [
   ["CTA CTE BCP SOLES", BANCOS.bcpCuentaSoles, BANCOS.bcpCciSoles],
@@ -33,7 +46,22 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   const R = PAGE_W - M;
   const CONTENT_W = PAGE_W - M * 2;
 
-  const logo = await cargarImagen("/assets/logos/intales_logo.png");
+  const marcas = await Promise.all(MARCAS_GRUPO.map(cargarImagen));
+  const logo = marcas[0];
+
+  // La marca de agua va debajo de todo: se pinta al abrir cada página (también
+  // las que agrega autoTable o asegurarEspacio).
+  const marcaAgua = () => {
+    if (!logo) return;
+    const w = ANCHO_MARCA_AGUA;
+    const h = w * (logo.naturalHeight / logo.naturalWidth);
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.08 }));
+    doc.addImage(logo, formatoImagen(logo), (PAGE_W - w) / 2, (PAGE_H - h) / 2, w, h);
+    doc.restoreGraphicsState();
+  };
+  marcaAgua();
+  doc.internal.events.subscribe("addPage", marcaAgua);
 
   const moneda = c.totales?.moneda || "PEN";
   const simbolo = moneda === "USD" ? "US$" : "S/";
@@ -66,16 +94,23 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   // ─── Logo + razón social + placa RUC / FACTURA ELECTRÓNICA / número ───
   let y = 12;
   let yLogo = y;
+  let xCentroLogo = M + 37;
   if (logo) {
-    const logoH = 20;
+    const logoH = 25;
     const logoW = logoH * (logo.naturalWidth / logo.naturalHeight);
-    doc.addImage(logo, formatoImagen(logo), M, y, logoW, logoH);
+    doc.addImage(logo, formatoImagen(logo), M + 20, y, logoW, logoH);
     yLogo = y + logoH + 4;
+    xCentroLogo = M + 20 + logoW / 2;
   }
   doc.setTextColor(0);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text(c.emisor?.nombre || "", M, yLogo + 2);
+  doc.setFontSize(6);
+  doc.text("Especialistas en Metalmecánica", xCentroLogo, yLogo, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  // Ancho simétrico al centro del logo para que el texto centrado no se salga del margen izquierdo.
+  const lineasDireccion = doc.splitTextToSize(DIRECCION_EMISOR, 2 * (xCentroLogo - M));
+  doc.text(lineasDireccion, xCentroLogo, yLogo + 3.5, { align: "center" });
+  yLogo += 3.5 + (lineasDireccion.length - 1) * 3;
 
   const placaW = 76, placaH = 23, placaX = R - placaW, placaY = y + 1;
   doc.setDrawColor(0);
@@ -84,7 +119,7 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   doc.setFontSize(12);
   [`RUC: ${c.emisor?.numDoc || ""}`, "FACTURA ELECTRÓNICA", numero].forEach((t, i) =>
     doc.text(t, placaX + placaW / 2, placaY + 7 + i * 6, { align: "center" }));
-  y = Math.max(yLogo + 2, placaY + placaH) + 4;
+  y = Math.max(yLogo + 2, placaY + placaH) + 1;
 
   // ─── Datos del comprobante — todos los campos se imprimen aunque estén vacíos ───
   const LH = 4.3;
@@ -223,10 +258,21 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
     filaCredito(y + (i + 2) * H, `Cuota ${q.numero ?? i + 1}`, q.monto, "Fecha de vencim.", formatearFecha(q.fechaVencimiento)));
   y += (2 + cuotas.length) * H + 5;
 
-  // ─── Pie: cuentas bancarias, anclado abajo ───
+  // ─── Pie: marcas del grupo + doble línea + cuentas bancarias, anclado abajo ───
   const Y_PIE = PAGE_H - 30;
-  if (y > Y_PIE) { doc.addPage(); y = Y_PIE; }
+  const marcasPie = MOSTRAR_MARCAS_PIE ? marcas.filter(Boolean) : [];
+  const altoMarcas = marcasPie.length ? ALTO_MARCA + 3 : 0;
+  if (y + altoMarcas > Y_PIE) { doc.addPage(); y = Y_PIE; }
   y = Math.max(y, Y_PIE);
+  if (marcasPie.length) {
+    const anchos = marcasPie.map((img) => ALTO_MARCA * (img.naturalWidth / img.naturalHeight));
+    const anchoTotal = anchos.reduce((a, b) => a + b, 0) + ESPACIO_MARCA * (marcasPie.length - 1);
+    let mx = (PAGE_W - anchoTotal) / 2;
+    marcasPie.forEach((img, i) => {
+      doc.addImage(img, formatoImagen(img), mx, y - altoMarcas, anchos[i], ALTO_MARCA);
+      mx += anchos[i] + ESPACIO_MARCA;
+    });
+  }
   doc.setLineWidth(0.3);
   doc.line(M - 4, y, R + 4, y);
   doc.line(M - 4, y + 0.9, R + 4, y + 0.9);
