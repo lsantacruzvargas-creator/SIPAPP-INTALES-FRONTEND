@@ -9,3 +9,5 @@ export const puedeMovimientoManual = (rol) => ["admin", "jefatura", "tesorero", 
 export const rolDeSesion = () => {
   try { return JSON.parse(sessionStorage.getItem("usuario") || "{}")?.rol; } catch { return undefined; }
 };
+// Espejo de ROLES_CPE (Backend/src/middleware/roles.js): emitir CPE y generar facturas. Coordinadora solo emite GRE.
+export const puedeEmitirCpe = (rol) => ["admin", "facturacion", "jefatura"].includes(rol);

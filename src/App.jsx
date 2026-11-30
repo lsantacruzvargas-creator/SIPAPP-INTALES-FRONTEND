@@ -182,7 +182,7 @@ export default function App() {
       <Route
         path="/facturacion-electronica/emitir"
         element={
-          <ProtectedRoute roles={["admin", "facturacion", "jefatura", "coordinadora"]}>
+          <ProtectedRoute roles={["admin", "facturacion", "jefatura"]}>
             <Layout><EmitirComprobante /></Layout>
           </ProtectedRoute>
         }

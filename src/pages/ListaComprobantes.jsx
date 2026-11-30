@@ -123,7 +123,7 @@ function ModalAdjuntarSunat({ comprobante, onClose, onAdjuntado }) {
 
 export default function ListaComprobantes() {
   // Tesorero y contador solo ven y descargan: emitir es de admin, facturación y jefatura.
-  const puedeEmitir = ["admin", "facturacion", "jefatura", "coordinadora"].includes(JSON.parse(sessionStorage.getItem("usuario") || "{}")?.rol);
+  const puedeEmitir = ["admin", "facturacion", "jefatura"].includes(JSON.parse(sessionStorage.getItem("usuario") || "{}")?.rol);
   const navigate = useNavigate();
   const [comprobantes, setComprobantes] = useState([]);
   const [filtros, setFiltros] = useState(FILTROS_VACIO);

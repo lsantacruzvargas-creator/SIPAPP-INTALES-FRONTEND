@@ -103,7 +103,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   // Facturación y Jefatura pueden (mismo gate en el backend, POST /facturas
   // puedeCrear en routes/facturas.js; Admin sumado a pedido explícito del
   // usuario, 2026-09-04, revierte la exclusión de la Fase 15).
-  const puedeCrearFacturaRol = ["admin", "facturacion", "jefatura", "coordinadora"].includes(rolActual);
+  const puedeCrearFacturaRol = ["admin", "facturacion", "jefatura"].includes(rolActual);
   // Mismo set de roles que ve el card de GRE en DetalleOrdenTrabajo.jsx.
   const puedeGenerarGRE = ["admin", "asistente", "facturacion", "almacenero", "jefatura", "planner", "coordinadora"].includes(rolActual);
   // Card "Costo de fabricación" (OC vs costo real de la OT) — jefatura y
