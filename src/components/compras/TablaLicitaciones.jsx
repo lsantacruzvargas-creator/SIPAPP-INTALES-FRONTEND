@@ -41,10 +41,11 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
       {error && <p className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <TablaScroll className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[1150px]">
+          <table className="w-full text-sm min-w-[1250px]">
             <thead className="bg-gray-500 text-white text-xs uppercase">
               <tr>
                 <th className="px-3 py-3 text-left">Licitación</th>
+                <th className="px-3 py-3 text-left">Licitado por</th>
                 <th className="px-3 py-3 text-left">SC</th>
                 <th className="px-3 py-3 text-left">Fecha SC</th>
                 <th className="px-3 py-3 text-left">Origen</th>
@@ -61,9 +62,9 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
               </tr>
             </thead>
             {cargando ? (
-              <tbody><tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr></tbody>
+              <tbody><tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr></tbody>
             ) : lics.length === 0 ? (
-              <tbody><tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Sin licitaciones abiertas</td></tr></tbody>
+              <tbody><tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Sin licitaciones abiertas</td></tr></tbody>
             ) : lics.map((lic) => {
               const n = lic.items.length || 1;
               // Celdas de la licitación: solo en la primera fila, abarcando todos sus ítems.
@@ -75,6 +76,7 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
                     return (
                       <tr key={it._id} className="hover:bg-gray-50">
                         {deLic(i, <><p className="font-mono text-xs text-gray-700">{lic.codigo}</p><p className="text-[11px] text-gray-400">{formatearFecha(lic.createdAt)}</p></>, "")}
+                        {deLic(i, lic.creadoPor || "—", "text-xs text-gray-500")}
                         <td className="px-3 py-2 font-mono text-xs text-gray-500">{it.scCodigo}</td>
                         <td className="px-3 py-2 text-xs text-gray-500">{sc.createdAt ? formatearFecha(sc.createdAt) : "—"}</td>
                         <td className="px-3 py-2 text-xs">{origen(sc)}</td>

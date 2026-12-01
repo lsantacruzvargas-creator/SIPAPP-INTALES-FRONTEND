@@ -155,7 +155,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
   const exportarExcel = () => {
     const filas = vista === "oc"
       ? filtradas.map((o) => ({
-        OCP: o.codigo, FECHA: fecha(o.fecha), PROVEEDOR: celda(o.proveedorRazonSocial), RUC: o.proveedorRuc,
+        OCP: o.codigo, "LICITACIÓN": o.licitacion?.codigo || "", "LICITADO POR": celda(o.licitacion?.creadoPor || ""), FECHA: fecha(o.fecha), PROVEEDOR: celda(o.proveedorRazonSocial), RUC: o.proveedorRuc,
         "ÍTEMS": o.items.length, MONEDA: o.moneda, SUBTOTAL: o.subtotal, IGV: o.igv, TOTAL: o.total,
         "FORMA DE PAGO": celda(o.formaPago), ESTADO: o.anulada ? "Anulada" : "Vigente",
         "ESTADO DE PAGO": o.anulada ? "—" : estadoPago(o).label,
@@ -178,7 +178,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
 
   const th = "px-3 py-3 text-left";
   const td = "px-3 py-2";
-  const colsOC = recepcion ? 13 : 11;
+  const colsOC = recepcion ? 15 : 13;
 
   return (
     <div className="space-y-4">
@@ -239,11 +239,11 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <TablaScroll className="overflow-x-auto">
           {vista === "oc" ? (
-            <table className={`w-full text-sm ${recepcion ? "min-w-[1150px]" : "min-w-[1000px]"}`}>
+            <table className={`w-full text-sm ${recepcion ? "min-w-[1350px]" : "min-w-[1200px]"}`}>
               <thead className="bg-gray-500 text-white text-xs uppercase">
                 <tr>
                   {!recepcion && <th className="px-3 py-3"><input type="checkbox" checked={todasMarcadas} onChange={toggleTodas} className="w-4 h-4" /></th>}
-                  <th className={th}>OCP</th><th className={th}>Fecha</th><th className={th}>Proveedor</th>
+                  <th className={th}>OCP</th><th className={th}>Licitación</th><th className={th}>Licitado por</th><th className={th}>Fecha</th><th className={th}>Proveedor</th>
                   <th className="px-3 py-3 text-right">Ítems</th><th className={th}>Moneda</th><th className="px-3 py-3 text-right">Total</th>
                   <th className={th}>Forma de pago</th><th className={th}>Estado</th><th className={th}>Estado de pago</th>
                   {recepcion && <><th className={th}>Recepción</th><th className={th}>Receptor</th><th className={th}>Guía / Factura</th></>}
@@ -265,6 +265,8 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                       </td>
                     )}
                     <td className={`${td} font-mono text-xs`}>{o.codigo}</td>
+                    <td className={`${td} font-mono text-xs text-gray-500`}>{o.licitacion?.codigo || "—"}</td>
+                    <td className={`${td} text-xs text-gray-500`}>{o.licitacion?.creadoPor || "—"}</td>
                     <td className={`${td} text-xs text-gray-500`}>{fecha(o.fecha)}</td>
                     <td className={td}>{o.proveedorRazonSocial}</td>
                     <td className={`${td} text-right`}>{o.items.length}</td>
