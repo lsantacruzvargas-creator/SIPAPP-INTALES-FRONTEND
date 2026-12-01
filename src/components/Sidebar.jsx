@@ -174,7 +174,7 @@ export default function Sidebar() {
     { to: "/reportes", label: "Reportes", Icon: IconChartBar, show: esAdmin || esFacturacion || esJefatura || esCoordinadora },
     // Administración (asistente) no ve "Fact. Electrónica" — en su lugar
     // tiene "Guías" directamente (a pedido del usuario, reemplaza esa vista).
-    { to: "/facturacion-electronica", label: "Fact. Electrónica", Icon: IconBolt, show: esAdmin || esFacturacion || esJefatura || esCoordinadora || esFinanzas },
+    { to: "/facturacion-electronica", label: "Fact. Electrónica", Icon: IconBolt, show: esAdmin || esFacturacion || esJefatura || esFinanzas },
     { to: "/facturacion-electronica/guias", label: "Guías", Icon: IconTruck, show: esAdmin || esFacturacion || esAlmacenero || esJefatura || esPlanner || esCoordinadora || esAsistente },
     { to: "/tipo-cambio", label: "Tipo de Cambio", Icon: IconExchange, show: esAdmin || esFacturacion || esAlmacenero || esJefatura },
     { to: "/empresas", label: "Empresas", Icon: IconBuilding, show: esComercial || esJefatura || esAlmacenero || esPlanner || esCoordinadora },

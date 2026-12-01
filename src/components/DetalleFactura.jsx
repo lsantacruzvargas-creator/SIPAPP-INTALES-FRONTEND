@@ -15,6 +15,7 @@ import { ocLegadoLibre } from "../utils/facturacionOC";
 import useBloqueoEdicion from "../hooks/useBloqueoEdicion";
 import BarraEdicion from "./BarraEdicion";
 import { errorDelFormulario } from "../utils/bloqueo";
+import { puedeEmitirCpe } from "../utils/roles";
 
 const INP    = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 w-full transition";
 const INP_RO = "border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 w-full cursor-not-allowed";
@@ -305,7 +306,7 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
                 )}
               </div>
               {!inicial.anulado && !bloqueada && <BarraEdicion bloqueo={bloqueo} />}
-              {!inicial.anulado && !bloqueada && puedeEditar && (emitida && inicial.comprobante ? (
+              {!inicial.anulado && !bloqueada && puedeEditar && (emitida && inicial.comprobante ? (puedeEmitirCpe(rolActual) && (
                 <div className="text-right shrink-0">
                   <button type="button"
                     onClick={() => navigate("/facturacion-electronica/emitir", { state: { comprobanteId: inicial.comprobante?._id || inicial.comprobante, tipoDocDestino: "07" } })}
@@ -314,7 +315,7 @@ export default function DetalleFactura({ factura: inicial, onClose, onGuardada, 
                   </button>
                   <p className="text-[10px] text-white/60 leading-tight">Aceptada por SUNAT: se anula con una nota de crédito</p>
                 </div>
-              ) : <BotonAnular onAnular={anular} />)}
+              )) : <BotonAnular onAnular={anular} />)}
               {!inicial.anulado && !bloqueada && puedeEditar && (
                 <button onClick={() => guardar()} disabled={guardando || !bloqueo.editando}
                   className="bg-white text-emerald-700 text-sm px-5 py-2 rounded-lg hover:bg-emerald-50 disabled:opacity-60 transition font-semibold shadow-sm shrink-0">

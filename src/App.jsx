@@ -174,7 +174,7 @@ export default function App() {
       <Route
         path="/facturacion-electronica"
         element={
-          <ProtectedRoute roles={["admin", "facturacion", "jefatura", "coordinadora", "tesorero", "contador"]}>
+          <ProtectedRoute roles={["admin", "facturacion", "jefatura", "tesorero", "contador"]}>
             <Layout><ListaComprobantes /></Layout>
           </ProtectedRoute>
         }
