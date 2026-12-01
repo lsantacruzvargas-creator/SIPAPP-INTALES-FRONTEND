@@ -129,6 +129,19 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Pendiente (2026-11-30) — Por decidir: factura con comprobante EN_PROCESO aparece en Tesorería › Por cobrar**
+(caso real en producción: F001-1, CRECIMIENTO COMERCIAL INTELIGENTE E.I.R.L., US$ 826.00, ticket `202622704257242`.)
+- **Qué pasó:** el envío falló con `0154` «el proveedor no está autorizado a emitir comprobantes» (PSE 20600337832 sin
+  alta en la Clave SOL de Intales) y, al reintentar en el panel de SmartPSE, con `[HTTP] Bad Request`. Ninguno es un
+  veredicto: `esFalloDeConsulta` (`utils/sunatConsultaResultado.js`) trata `01xx` y `[HTTP]` como falla del envío, así
+  que el comprobante sigue `EN_PROCESO`. Si SmartPSE logra enviarlo, queda ACEPTADO con ese mismo número.
+- **Por qué está en Tesorería:** `POST /facturas` acepta a propósito comprobantes `ACEPTADO` o `EN_PROCESO`
+  (`routes/facturas.js`), y `GET /tesoreria/por-cobrar` (`routes/tesoreria.js`) lista toda `Factura` no anulada sin
+  mirar el comprobante. El usuario considera que no debería aparecer mientras SUNAT no la acepte.
+- **Por decidir con el usuario:** ocultar/marcar en Por cobrar (y saldos) las facturas cuyo comprobante no está
+  `ACEPTADO`; qué hacer si termina `RECHAZADO` (hoy `sincronizarFactura` solo pone `comprobanteEmitido: false`).
+- **No anular F001-1** mientras siga EN_PROCESO: primero resolver el alta del PSE y el reintento en SmartPSE.
+
 **Pendiente (2026-11-18) — Estado de servicio de la OT igual en todas las tablas + "Con/Sin factura" de OC por el campo**
 (origen SIPAPP-HUAQUIAN, frontend `07aadd3`; pedido del usuario.)
 - **Estado de servicio:** en HUAQUIAN todas las vistas muestran el mismo valor (`estadoGeneral`, su estado calculado del
