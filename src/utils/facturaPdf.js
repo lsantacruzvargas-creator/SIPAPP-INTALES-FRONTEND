@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
-import { BANCOS, cargarImagen, formatoImagen } from "./cotizacionPdf";
+import { BANCOS, DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion } from "./catalogosSunat";
 
 // Formato copiado del facturaPdf.js de SIPAPP-HUAQUIAN, con el logo y las
@@ -12,7 +12,6 @@ const AZUL = [217, 226, 243]; // encabezados de tabla
 const GRIS = [242, 242, 242]; // celdas de etiqueta
 const M = 14;
 
-const DIRECCION_EMISOR = "Dirección: Calle Las Fraguas Nro. 190, Urb. Naranjal Industrial, Independencia, Lima, Lima";
 const MOSTRAR_MARCAS_PIE = false;
 
 const MARCAS_GRUPO = [

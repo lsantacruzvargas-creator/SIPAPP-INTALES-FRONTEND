@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
 import { formatearFecha, formatearFechaHora } from "./fecha";
-import { cargarImagen, formatoImagen } from "./cotizacionPdf";
+import { DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { MODALIDAD_TRASLADO, MOTIVO_TRASLADO, UNIDAD_PESO } from "./catalogosSunat";
 
 // Formato copiado del guiaPdf.js de SIPAPP-HUAQUIAN, con el logo de Intales y
@@ -45,15 +45,22 @@ export async function generarGuiaPdf(guia) {
   // ─── Logo + razón social + placa RUC / GUÍA DE REMISIÓN ELECTRÓNICA / REMITENTE / número ───
   let y = 12;
   let yLogo = y;
+  let xCentroLogo = M + 37;
   if (logo) {
-    const logoH = 20;
+    const logoH = 25;
     const logoW = logoH * (logo.naturalWidth / logo.naturalHeight);
-    doc.addImage(logo, formatoImagen(logo), M, y, logoW, logoH);
+    doc.addImage(logo, formatoImagen(logo), M + 20, y, logoW, logoH);
     yLogo = y + logoH + 4;
+    xCentroLogo = M + 20 + logoW / 2;
   }
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text(g.emisor?.nombre || "", M, yLogo + 2);
+  doc.setFontSize(6);
+  doc.text("Especialistas en Metalmecánica", xCentroLogo, yLogo, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  // Ancho simétrico al centro del logo para que el texto centrado no se salga del margen izquierdo.
+  const lineasDireccion = doc.splitTextToSize(DIRECCION_EMISOR, 2 * (xCentroLogo - M));
+  doc.text(lineasDireccion, xCentroLogo, yLogo + 3.5, { align: "center" });
+  yLogo += 3.5 + (lineasDireccion.length - 1) * 3;
 
   const placaW = 76, placaH = 28, placaX = R - placaW, placaY = y;
   doc.setLineWidth(0.25);

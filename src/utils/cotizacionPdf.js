@@ -106,6 +106,8 @@ export const BANCOS = {
   bnCuentaDetraccion: "00-057-103825",
 };
 
+export const DIRECCION_EMISOR = "Dirección: Calle Las Fraguas Nro. 190, Urb. Naranjal Industrial, Independencia, Lima, Lima";
+
 // Alto reservado (en líneas de texto en blanco) para la miniatura de un ítem
 // con imagen — ver receta de "reservar espacio con líneas en blanco" del
 // skill pdf-cotizacion-recetas: autoTable calcula el alto de fila a partir
