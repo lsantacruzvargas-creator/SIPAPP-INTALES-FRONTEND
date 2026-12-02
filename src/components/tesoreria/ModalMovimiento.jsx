@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { fetchAuth } from "../../utils/fetchAuth";
+import { fetchAuth, uploadAuth } from "../../utils/fetchAuth";
 import { fechaHoyLima, formatearFecha } from "../../utils/fecha";
 import { money } from "../../utils/compras";
 import { cuentasPara, tipoMovimientoEsperado, partesDeMovimiento, avisoMoneda, textoCuenta } from "../../utils/tesoreria";
@@ -25,6 +25,7 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
     parte: parte0.clave, concepto: parte0.concepto, monto: String(parte0.saldo), fecha: fechaHoyLima(),
     cuenta: "", cuentaDestino: "", medio: "transferencia", numeroOperacion: "",
   });
+  const [voucher, setVoucher] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const { confirmar, dialogo } = useConfirmar();
@@ -62,7 +63,14 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
       const r = await enviarConSobregiro((b) => fetchAuth("/movimientos-tesoreria", { method: "POST", body: JSON.stringify(b) }), body, confirmar);
       const data = await r.json().catch(() => ({}));
       if (!r.ok) return setError(data.mensaje || `No se pudo registrar el ${verbo}.`);
-      onGuardado(data);
+      // El movimiento ya quedó registrado: un voucher que no sube no lo deshace, se avisa y se sube luego desde «Archivos».
+      let voucherFallido = false;
+      if (voucher) {
+        const fd = new FormData();
+        fd.append("archivo", voucher);
+        voucherFallido = !(await uploadAuth(`/movimientos-tesoreria/${data._id}/archivos`, fd)).ok;
+      }
+      onGuardado(data, { voucherFallido });
     } catch {
       setError("Error de conexión con el servidor: el pago no se registró, intenta de nuevo.");
     } finally {
@@ -130,6 +138,11 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
           <label className="text-xs text-gray-500 col-span-2">{etiquetaOperacion}
             <input value={form.numeroOperacion} onChange={set("numeroOperacion")} className={INP} />
           </label>
+          {lado === "compra" && (
+            <label className="text-xs text-gray-500 col-span-2">{esDetraccion ? "Constancia de depósito" : "Voucher"} (opcional, PDF o imagen)
+              <input type="file" accept="application/pdf,image/*" onChange={(e) => setVoucher(e.target.files?.[0] || null)} className="block mt-1 text-sm" />
+            </label>
+          )}
         </div>
         {aviso && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">{aviso}</p>}
         {error && <p className="text-xs text-red-600">{error}</p>}

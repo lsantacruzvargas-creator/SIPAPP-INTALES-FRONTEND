@@ -8,6 +8,7 @@ import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
 import ModalMovimiento from "./ModalMovimiento";
 import ModalAplicarNota from "./ModalAplicarNota";
+import ModalArchivosPago from "./ModalArchivosPago";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -28,6 +29,8 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
   const [pagando, setPagando] = useState(null);
   const [aplicando, setAplicando] = useState(null);
   const [anulando, setAnulando] = useState(null);
+  const [archivosDe, setArchivosDe] = useState(null);
+  const [archivosCambiaron, setArchivosCambiaron] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const hoyIso = fechaHoyLima();
@@ -206,6 +209,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                         {f.aplicadoNC > 0.009 && <span className="block text-[11px] text-gray-400">NC aplicadas {money(f.aplicadoNC, f.moneda)}</span>}
                       </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
+                        <button onClick={() => setArchivosDe(f)} className="text-xs text-gray-600 hover:text-gray-800">Archivos{f.archivos?.length ? ` (${f.archivos.length})` : ""}</button>
                         {pendiente && <button onClick={() => setPagando(f)} disabled={recargando} className="text-xs text-purple-600 hover:text-purple-800 disabled:opacity-40">Registrar pago</button>}
                         {f.tipoComprobante === "07" && f.saldoAFavor > 0.009 && <button onClick={() => setAplicando(f)} className="text-xs text-green-700 hover:text-green-900">Aplicar a…</button>}
                         {f.pagadoNeto + f.pagadoImpuesto === 0 && <button onClick={() => setAnulando(f)} disabled={recargando} className="text-xs text-red-500 hover:text-red-700 disabled:opacity-40">Anular</button>}
@@ -234,7 +238,16 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
       </div>
 
       {aplicando && <ModalAplicarNota nota={aplicando} facturas={datos.facturas} onClose={() => setAplicando(null)} onAplicada={() => { setAplicando(null); cargar(); }} />}
-      {pagando && <ModalMovimiento lado="compra" documento={pagando} onClose={() => setPagando(null)} onGuardado={() => { setPagando(null); recargar(); }} />}
+      {pagando && <ModalMovimiento lado="compra" documento={pagando} onClose={() => setPagando(null)}
+        onGuardado={(_, { voucherFallido } = {}) => {
+          setPagando(null);
+          if (voucherFallido) setError("El pago se registró, pero el voucher no se subió: súbelo desde «Archivos».");
+          recargar();
+        }} />}
+      {archivosDe && (
+        <ModalArchivosPago factura={archivosDe} onCambio={() => setArchivosCambiaron(true)}
+          onClose={() => { setArchivosDe(null); if (archivosCambiaron) { setArchivosCambiaron(false); recargar(); } }} />
+      )}
       {anulando && (
         <PromptAccion titulo={`Anular ${anulando.codigo}`} placeholder="Motivo de la anulación"
           onCancelar={() => setAnulando(null)} onConfirmar={anular} procesando={procesando} textoConfirmar="Anular" />
