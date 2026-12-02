@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuth, uploadAuth, abrirArchivoProtegido, getUsuario } from "../utils/fetchAuth";
-import { formatearFecha, anioLima, mesLima } from "../utils/fecha";
+import { formatearFecha, anioLima, mesLima, aInputFecha } from "../utils/fecha";
 import DetalleDocumento from "../components/DetalleDocumento";
 import ModalCrearOrdenCompra   from "../components/ModalCrearOrdenCompra";
 import ModalImportarExcel, { COLS_OC, COLS_CADENA } from "../components/ModalImportarExcel";
@@ -444,6 +444,8 @@ export default function ListaOrdenesCompra() {
   // Administración ve la vista de OC pero no montos/costos — mismo criterio
   // que Cotizaciones (Fase 16). Tesorero los ve para decidir si marca la OC pagada.
   const puedeVerPrecios = ["admin", "facturacion", "jefatura", "coordinadora", "tesorero"].includes(rol);
+  // Mismo gate que `puedeVer` de GET /reportes/costos-fabricacion (Backend/src/routes/reportes.js).
+  const puedeVerGasto = ["admin", "facturacion", "jefatura", "coordinadora"].includes(rol);
   // Mismo gate que `puedeEditar` de Backend/src/routes/ordenesCompra.js (crear, importar y subir el PDF):
   // el tesorero solo lee (P1).
   const puedeEditarOC = ["admin", "asistente", "facturacion", "jefatura", "coordinadora"].includes(rol);
@@ -477,6 +479,9 @@ export default function ListaOrdenesCompra() {
   // 2026-09-04; mismo criterio que ListaCotizaciones.jsx).
   const [anio, setAnio]         = useState("");
   const [mes, setMes]           = useState("");
+  const [desde, setDesde]       = useState("");
+  const [hasta, setHasta]       = useState("");
+  const [exportando, setExportando] = useState(false);
   const [aviso, setAviso]       = useState("");
 
   const cargar = () =>
@@ -604,6 +609,8 @@ export default function ListaOrdenesCompra() {
   const filtradas = ordenes.filter((o) => {
     const matchAnio  = !anio || anioLima(o.fecha) === Number(anio);
     const matchMes   = !mes || mesLima(o.fecha) === Number(mes);
+    const dia = aInputFecha(o.fecha);
+    const matchRango = (!desde || dia >= desde) && (!hasta || dia <= hasta);
     const txt = busqueda.toLowerCase();
     const grupoOT = otGroupMap[o.numeroDocumento];
     const partidas = o.partidas || [];
@@ -626,7 +633,7 @@ export default function ListaOrdenesCompra() {
     const matchEstado = !estadoOT || estadosServicio.includes(estadoOT);
     const matchEmpresa = !empresa || o.empresa?._id === empresa;
     const matchPlanta = !planta || o.planta === planta;
-    return matchAnio && matchMes && matchBusq && matchEstado && matchEmpresa && matchPlanta;
+    return matchAnio && matchMes && matchRango && matchBusq && matchEstado && matchEmpresa && matchPlanta;
   });
 
   filtradas.sort((a, b) => {
@@ -635,7 +642,7 @@ export default function ListaOrdenesCompra() {
     return new Date(b.fecha) - new Date(a.fecha);
   });
 
-  const hayFiltro = busqueda || estadoOT || empresa || planta || anio || mes;
+  const hayFiltro = busqueda || estadoOT || empresa || planta || anio || mes || desde || hasta;
   const porEstado = (estado) => filtradas.filter((o) => (o.estadoFacturacion?.estado || "sin facturar") === estado);
   const tablaVista = TABLAS_ESTADO.find((t) => t.estado === vista);
   const ocsEnVista = tablaVista ? porEstado(tablaVista.estado) : filtradas;
@@ -663,7 +670,13 @@ export default function ListaOrdenesCompra() {
   // Una fila por partida con las columnas de la OC repetidas y los estados (facturación, servicio, GRE)
   // propios de la partida; una OC sin partidas (legado) va en una sola fila con los de su cadena.
   // Mismas columnas que TablaOC (sin "Documento", no aplica a una hoja de cálculo).
-  const filasOC = (o) => {
+  // Montos como número (Excel los suma); "" cuando falta el tipo de cambio.
+  const num = (v) => (v == null ? "" : Math.round(v * 100) / 100);
+
+  // `gastos` (por OT padre, en S/ sin IGV, de GET /reportes/costos-fabricacion) agrega las columnas de gasto
+  // y la diferencia contra la base sin IGV de la partida (o de la OC, si no tiene partidas).
+  // El total de la OC va solo en su primera fila, para que sumar la columna no la cuente una vez por partida.
+  const filasOC = (o, gastos) => {
     const grupoOT = otGroupMap[o.numeroDocumento];
     const { pen, usd } = totalesDuales(o.monto, o.moneda, tipoCambio);
     const partidas = o.partidas || [];
@@ -673,6 +686,19 @@ export default function ListaOrdenesCompra() {
       const cot = p ? p.cotizacion : o.cotizacion;
       const ots = p ? (otsCot[idDe(p.cotizacion)] || []) : grupoOT?.parents || [];
       const subs = p ? ots.flatMap((ot) => subsOT[ot._id] || []) : grupoOT?.subs || [];
+      const primera = !p || idx === 0;
+      let columnasGasto = {};
+      if (gastos) {
+        const sumar = (k) => ots.reduce((s, ot) => s + (gastos[ot._id]?.[k] || 0), 0);
+        const total = sumar("total");
+        const basePen = p ? totales.pen : totalesDuales(o.subtotal || o.monto, o.moneda, tipoCambio).pen;
+        columnasGasto = {
+          "Gasto total (S/)":        num(total),
+          "Gasto comprometido (S/)": num(sumar("comprometido")),
+          "Gasto consumido (S/)":    num(sumar("consumido")),
+          "Diferencia (S/)":         basePen == null ? "" : num(basePen - total),
+        };
+      }
       return {
         "Partida":               p ? `${idx + 1}/${partidas.length}` : "—",
         "Cotización":            numeroCotDe(cot) || "—",
@@ -687,10 +713,11 @@ export default function ListaOrdenesCompra() {
         "Título":                o.titulo || "—",
         "Título de la partida":  p ? (p.titulo || cot?.titulo || "—") : "—",
         ...(puedeVerPrecios ? {
-          "Total OC (S/)":       pen != null ? pen.toFixed(2) : "—",
-          "Total OC (US$)":      usd != null ? usd.toFixed(2) : "—",
-          "Total partida (S/)":  p && totales.pen != null ? totales.pen.toFixed(2) : "—",
-          "Total partida (US$)": p && totales.usd != null ? totales.usd.toFixed(2) : "—",
+          "Total OC (S/)":       primera ? num(pen) : "",
+          "Total OC (US$)":      primera ? num(usd) : "",
+          "Total partida (S/)":  p ? num(totales.pen) : "",
+          "Total partida (US$)": p ? num(totales.usd) : "",
+          ...columnasGasto,
         } : {}),
         "Facturación de la partida": estado?.estado || "—",
         "Factura de la partida":     estado?.factura ? (estado.factura.numeroFactura || estado.factura.codigo) : "—",
@@ -701,13 +728,43 @@ export default function ListaOrdenesCompra() {
     return partidas.length ? partidas.map(fila) : [fila(null)];
   };
 
-  const exportarExcel = () => {
+  const COLUMNAS_SUMA = [
+    "Total OC (S/)", "Total OC (US$)", "Total partida (S/)", "Total partida (US$)",
+    "Gasto total (S/)", "Gasto comprometido (S/)", "Gasto consumido (S/)", "Diferencia (S/)",
+  ];
+
+  const exportarExcel = async () => {
+    if (exportando) return;
+    setExportando(true);
+    let gastos = null;
+    if (puedeVerPrecios && puedeVerGasto) {
+      const lista = await fetchAuth("/reportes/costos-fabricacion").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (Array.isArray(lista)) {
+        gastos = Object.fromEntries(lista.map((c) => [c.otId, {
+          total: Number(c.costoTotal) || 0,
+          comprometido: Number(c.comprometido?.total) || 0,
+          consumido: Number(c.consumido?.total) || 0,
+        }]));
+      } else {
+        setAviso("No se pudo cargar el gasto de las OT; el Excel sale sin esas columnas.");
+      }
+    }
+    setExportando(false);
+
     const wb = XLSX.utils.book_new();
     TABLAS_ESTADO.forEach(({ estado, label }) => {
-      const ws = XLSX.utils.json_to_sheet(porEstado(estado).flatMap(filasOC));
-      XLSX.utils.book_append_sheet(wb, ws, label);
+      const filas = porEstado(estado).flatMap((o) => filasOC(o, gastos));
+      if (filas.length && puedeVerPrecios) {
+        const total = { "Partida": "TOTAL" };
+        COLUMNAS_SUMA.filter((k) => k in filas[0]).forEach((k) => {
+          total[k] = num(filas.reduce((s, f) => s + (Number(f[k]) || 0), 0));
+        });
+        filas.push(total);
+      }
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), label);
     });
-    XLSX.writeFile(wb, "ordenes-de-compra.xlsx");
+    const rango = desde || hasta ? `-${desde || "inicio"}_a_${hasta || "hoy"}` : "";
+    XLSX.writeFile(wb, `ordenes-de-compra${rango}.xlsx`);
   };
 
   const subirDocumento = async (id, file) => {
@@ -736,9 +793,9 @@ export default function ListaOrdenesCompra() {
           <p className="text-xs text-gray-400 mt-0.5">{filtradas.length} orden{filtradas.length !== 1 ? "es" : ""}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={exportarExcel}
-            className="border border-gray-300 text-gray-600 px-4 py-2 rounded-lg text-sm hover:bg-gray-50 transition">
-            Exportar Excel
+          <button onClick={exportarExcel} disabled={exportando}
+            className="border border-gray-300 text-gray-600 px-4 py-2 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 transition">
+            {exportando ? "Exportando…" : "Exportar Excel"}
           </button>
           {puedeEditarOC && (
             <button onClick={() => setImportarOpen(true)}
@@ -775,6 +832,16 @@ export default function ListaOrdenesCompra() {
             <option key={i} value={i + 1}>{m}</option>
           ))}
         </select>
+        <label className="flex items-center gap-1.5 text-sm text-gray-500">
+          Desde
+          <input type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)}
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+        </label>
+        <label className="flex items-center gap-1.5 text-sm text-gray-500">
+          Hasta
+          <input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)}
+            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+        </label>
         <select
           value={empresa}
           onChange={handleEmpresa}
@@ -834,7 +901,7 @@ export default function ListaOrdenesCompra() {
         </select>
         {(hayFiltro || vista !== "todasLasOC") && (
           <button
-            onClick={() => { setBusqueda(""); setEstadoOT(""); setEmpresa(""); setPlanta(""); setAnio(""); setMes(""); setVista("todasLasOC"); }}
+            onClick={() => { setBusqueda(""); setEstadoOT(""); setEmpresa(""); setPlanta(""); setAnio(""); setMes(""); setDesde(""); setHasta(""); setVista("todasLasOC"); }}
             className="text-sm text-gray-400 hover:text-gray-700 transition"
           >
             Limpiar
