@@ -188,6 +188,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   const crearGREDesdeOC = () => {
     if (!ots.length) return;
     const empresa = ots[0].empresa;
+    const numeroOCCliente = (ordenActual.numeroOrden || "").trim();
     navigate("/facturacion-electronica/guias/emitir", {
       state: {
         prellenarGRE: {
@@ -196,6 +197,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
             ? { schemeID: "6", numDoc: empresa.ruc || "", nombre: empresa.razonSocial || "" }
             : undefined,
           ordenesTrabajo: ots.map(o => o._id),
+          ...(numeroOCCliente ? { observaciones: `OC N° ${numeroOCCliente}` } : {}),
         },
       },
     });

@@ -260,25 +260,6 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     }
   };
 
-  // Solo tiene sentido cuando hay una sola OT vinculada a la cotización — con
-  // más de una sería ambiguo a cuál atar la GRE desde este nivel (para ese
-  // caso, crearla desde el detalle de la OT puntual).
-  const crearGREDesdeCot = () => {
-    const unicaOT = ots.length === 1 ? ots[0] : null;
-    if (!unicaOT) return;
-    navigate("/facturacion-electronica/guias/emitir", {
-      state: {
-        prellenarGRE: {
-          items: [{ descripcion: unicaOT.titulo, cantidad: 1, unidad: "NIU" }],
-          destinatario: unicaOT.empresa
-            ? { schemeID: "6", numDoc: unicaOT.empresa.ruc || "", nombre: unicaOT.empresa.razonSocial || "" }
-            : undefined,
-          ordenesTrabajo: [unicaOT._id],
-        },
-      },
-    });
-  };
-
   // La factura de cada OC va por su enlace directo (`ordenCompra`); con una
   // sola OC se acepta además la de la cadena (facturas antiguas sin enlace).
   const facturaDeOC = (o) =>
@@ -981,7 +962,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
 
             {puedeGenerarGRE && ots.length > 0 && (gres.length === 0 ? (
               <TarjetaRelacion tipo="gre" vacio
-                onCrear={!cot.anulado && ots.length === 1 ? crearGREDesdeCot : undefined} crearLabel="GRE" />
+                crearLabel="GRE" />
             ) : (
               <TarjetaRelacion tipo="gre"
                 codigo={gres.length === 1 ? codigoDeGuia(gres[0]) : `${gres.length} guías`}
@@ -998,13 +979,6 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
                       </button>
                     ))}
                   </div>
-                )}
-                {!cot.anulado && ots.length === 1 && (
-                  <button type="button"
-                    onClick={(e) => { e.stopPropagation(); crearGREDesdeCot(); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 underline mt-0.5">
-                    + Crear otra GRE
-                  </button>
                 )}
               </TarjetaRelacion>
             ))}

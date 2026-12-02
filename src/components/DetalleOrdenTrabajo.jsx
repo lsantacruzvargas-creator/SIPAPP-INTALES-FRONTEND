@@ -16,7 +16,6 @@ import ModalDetalleNotificacionTrabajo from "./ModalDetalleNotificacionTrabajo";
 import TablaServiciosExternos from "./TablaServiciosExternos";
 import TarjetaArchivosRelacionados from "./TarjetaArchivosRelacionados";
 import TablaScroll from "./TablaScroll";
-import ModalGenerarGRE from "./ModalGenerarGRE";
 import ModalDetalleGuia from "./ModalDetalleGuia";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import AvisoAccion from "./AvisoAccion";
@@ -149,7 +148,6 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   const [avisoVinculo, setAvisoVinculo] = useState(null); // { mensaje, cotizacion }
   const [crearOCOpen, setCrearOCOpen] = useState(false);
   const [crearSubOTOpen, setCrearSubOTOpen] = useState(false);
-  const [generarGREOpen, setGenerarGREOpen] = useState(false);
 
   // Los adjuntos de la cotización siguen siendo de la cotización: acá solo se
   // asignan o quitan de esta OT. Supervisor y técnicos ven únicamente los
@@ -452,24 +450,6 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
       return;
     }
     onNavegar?.({ tipo: "cotizacion", data: nueva });
-  };
-
-  // Sin sub-OTs: un solo ítem (la OT misma) — directo al form prellenado, sin
-  // paso intermedio. Con sub-OTs: abre el selector para elegir cuáles van en
-  // esta GRE (permite envíos parciales, ver ModalGenerarGRE.jsx).
-  const abrirGenerarGRE = () => {
-    if (subOTs.length > 0) { setGenerarGREOpen(true); return; }
-    navigate("/facturacion-electronica/guias/emitir", {
-      state: {
-        prellenarGRE: {
-          items: [{ descripcion: ot.titulo, cantidad: 1, unidad: "NIU" }],
-          destinatario: ot.empresa
-            ? { schemeID: "6", numDoc: ot.empresa.ruc || "", nombre: ot.empresa.razonSocial || "" }
-            : undefined,
-          ordenesTrabajo: [ot._id],
-        },
-      },
-    });
   };
 
   const ie = ot.ingresoEquipo;
@@ -857,7 +837,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
 
             {puedeGenerarGRE && (misGres.length === 0 ? (
               <TarjetaRelacion tipo="gre" vacio
-                onCrear={!ot.anulado ? abrirGenerarGRE : undefined} crearLabel="GRE" />
+                crearLabel="GRE" />
             ) : (
               <TarjetaRelacion tipo="gre"
                 codigo={misGres.length === 1 ? codigoDeGuia(misGres[0]) : `${misGres.length} guías`}
@@ -874,13 +854,6 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                       </button>
                     ))}
                   </div>
-                )}
-                {!ot.anulado && (
-                  <button type="button"
-                    onClick={(e) => { e.stopPropagation(); abrirGenerarGRE(); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 underline mt-0.5">
-                    + Crear otra GRE
-                  </button>
                 )}
               </TarjetaRelacion>
             ))}
@@ -1086,14 +1059,6 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           fetchPadre={bloqueo.editando ? bloqueo.fetch : undefined}
           onClose={() => setCrearSubOTOpen(false)}
           onCreada={() => { setCrearSubOTOpen(false); cargarRelaciones(); }}
-        />
-      )}
-
-      {generarGREOpen && (
-        <ModalGenerarGRE
-          ot={ot}
-          subOTs={subOTs}
-          onClose={() => setGenerarGREOpen(false)}
         />
       )}
 

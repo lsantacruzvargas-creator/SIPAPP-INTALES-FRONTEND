@@ -93,10 +93,9 @@ function Ayuda({ texto }) {
 }
 
 export default function EmitirGuia() {
-  // Llega desde el card "Generar GRE" del detalle de una OT padre — ver
-  // DetalleOrdenTrabajo.jsx:abrirGenerarGRE / ModalGenerarGRE.jsx. Los ítems
-  // vienen ya armados (títulos de la OT o sus sub-OTs elegidas); el resto del
-  // form (motivo, transporte, etc.) se sigue llenando a mano.
+  // Llega desde el card GRE del detalle de una OC (DetalleOrdenCompra.jsx:crearGREDesdeOC),
+  // único origen desde que OT y Cotización dejaron de crear GRE (decisión del usuario, 2026-12-01).
+  // Los ítems y el N° de OC en observaciones vienen ya armados; el resto se llena a mano.
   const location = useLocation();
   const prellenado = location.state?.prellenarGRE || null;
 
@@ -145,7 +144,7 @@ export default function EmitirGuia() {
   const [transporteSubcontratado, setTransporteSubcontratado] = useState(false);
   const [empresaSubcontrata, setEmpresaSubcontrata]     = useState(TRANSPORTISTA_VACIO);
 
-  const [observaciones, setObservaciones]           = useState("");
+  const [observaciones, setObservaciones]           = useState(prellenado?.observaciones || "");
   const [documentosRelacionados, setDocumentosRelacionados] = useState([]);
   const [realizaTransbordo, setRealizaTransbordo]   = useState(false);
   const [retornoEnvasesVacios, setRetornoEnvasesVacios] = useState(false);
