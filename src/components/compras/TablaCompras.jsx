@@ -163,6 +163,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
           "FECHA RECEPCIÓN": o.fechaRecepcion ? fecha(o.fechaRecepcion) : "", RECEPTOR: celda(o.receptor || ""),
           "GUÍA": celda(o.guiaRecepcion || ""), FACTURA: celda(o.facturaRecepcion || ""),
         } : {}),
+        OBSERVACIONES: celda(o.observaciones || ""),
       }))
       : items.map((it) => ({
         FECHA: fecha(it.ocp.fecha), OCP: it.ocp.codigo, PROVEEDOR: celda(it.ocp.proveedorRazonSocial),
@@ -170,6 +171,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
         UNIDAD: it.unidad, "P. UNIT.": it.precioUnitario, MONEDA: it.ocp.moneda, SUBTOTAL: it.subtotal,
         "CENTRO DE COSTO": it.centroCosto?.nombre || "", OT: it.ordenTrabajo?.numeroOT || it.ordenTrabajo?.codigo || "", SC: it.scCodigo,
         "ESTADO DE PAGO": it.ocp.anulada ? "Anulada" : estadoPago(it.ocp).label,
+        "OBSERVACIONES OC": celda(it.ocp.observaciones || ""),
       }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), vista === "oc" ? "Órdenes de compra" : "Ítems comprados");

@@ -2,12 +2,13 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fetchAuth } from "./fetchAuth";
 import { formatearFecha } from "./fecha";
-import { cargarImagen, formatoImagen } from "./cotizacionPdf";
+import { cargarImagen, formatoImagen, DIRECCION_EMISOR } from "./cotizacionPdf";
 import { money } from "./compras";
 
 const NAVY = [0, 0, 40];
 const M = 12;
-const ALTO_LOGO = 16;
+const ALTO_LOGO = 25;
+const ANCHO_MARCA_AGUA = 120;
 
 export const ESTILO_TABLA = {
   margin: { left: M, right: M },
@@ -15,27 +16,50 @@ export const ESTILO_TABLA = {
   styles: { fontSize: 8.5, cellPadding: 1.8 },
 };
 
-// Logo + razón social/RUC de INTALES a la izquierda; caja con título,
-// número y fecha a la derecha. Devuelve la primera `y` libre.
+// Logo, lema y dirección como en la factura (facturaPdf.js), con su marca de agua,
+// + RUC (sin razón social); caja con título, número y fecha a la derecha. Se llama
+// recién creado el doc: la marca de agua tiene que quedar debajo de todo.
+// Devuelve la primera `y` libre.
 export async function encabezado(doc, titulo, codigo, fecha) {
   const emisorRes = await fetchAuth("/cotizaciones/emisor");
-  const emisor = emisorRes.ok ? await emisorRes.json() : { ruc: "", razonSocial: "" };
+  const emisor = emisorRes.ok ? await emisorRes.json() : { ruc: "" };
   const logo = await cargarImagen("/assets/logos/intales_logo.jpeg");
   const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
 
   if (logo) {
-    doc.addImage(logo, formatoImagen(logo), M, M, ALTO_LOGO * (logo.naturalWidth / logo.naturalHeight), ALTO_LOGO);
-  } else {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("INTALES", M, M + 10);
+    const marcaAgua = () => {
+      const w = ANCHO_MARCA_AGUA;
+      const h = w * (logo.naturalHeight / logo.naturalWidth);
+      doc.saveGraphicsState();
+      doc.setGState(new doc.GState({ opacity: 0.08 }));
+      doc.addImage(logo, formatoImagen(logo), (PAGE_W - w) / 2, (PAGE_H - h) / 2, w, h);
+      doc.restoreGraphicsState();
+    };
+    marcaAgua();
+    doc.internal.events.subscribe("addPage", marcaAgua);
   }
+
+  let xCentro = M + 37;
+  let yTexto = M + 10;
+  if (logo) {
+    const logoW = ALTO_LOGO * (logo.naturalWidth / logo.naturalHeight);
+    doc.addImage(logo, formatoImagen(logo), M + 20, M, logoW, ALTO_LOGO);
+    xCentro = M + 20 + logoW / 2;
+    yTexto = M + ALTO_LOGO + 4;
+  }
+  // Ancho simétrico al centro del logo para que el texto centrado no se salga del margen izquierdo.
+  const anchoTexto = 2 * (xCentro - M);
   doc.setTextColor(0, 0, 0);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text(emisor.razonSocial || "", M, M + ALTO_LOGO + 5);
+  doc.setFontSize(6);
+  doc.text("Especialistas en Metalmecánica", xCentro, yTexto, { align: "center" });
   doc.setFont("helvetica", "normal");
-  doc.text(`RUC ${emisor.ruc || "—"}`, M, M + ALTO_LOGO + 9.5);
+  const direccion = doc.splitTextToSize(DIRECCION_EMISOR, anchoTexto);
+  doc.text(direccion, xCentro, yTexto + 3.5, { align: "center" });
+  yTexto += 3.5 + direccion.length * 3 + 1.5;
+  doc.setFontSize(8);
+  doc.text(`RUC ${emisor.ruc || "—"}`, xCentro, yTexto, { align: "center" });
 
   const cajaW = 72;
   const cajaX = PAGE_W - M - cajaW;
@@ -53,7 +77,7 @@ export async function encabezado(doc, titulo, codigo, fecha) {
   doc.setTextColor(0, 0, 0);
   doc.text(`Fecha: ${formatearFecha(fecha)}`, cajaX + cajaW / 2, M + 19, { align: "center" });
 
-  return M + ALTO_LOGO + 16;
+  return Math.max(yTexto, M + 22) + 6;
 }
 
 export function bloqueDatos(doc, y, filas) {
