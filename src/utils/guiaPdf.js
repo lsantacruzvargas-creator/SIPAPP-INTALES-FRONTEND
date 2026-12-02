@@ -98,7 +98,7 @@ export async function generarGuiaPdf(guia) {
 
   const xEtq = M + 3, xVal = M + 45, xEtqDer = M + 95, xValDer = M + 133;
   const anchoIzq = xEtqDer - 3 - xVal, anchoDer = R - 3 - xValDer;
-  doc.setFontSize(8);
+  doc.setFontSize(7);
   const yCaja = y;
   let yFila = yCaja + 5.5;
   const pintarFilas = (izq, der) => {
