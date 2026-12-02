@@ -142,9 +142,13 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
   const imp = esNC ? { tipo: "ninguno", codigoSunat: "" } : esRH
     ? { tipo: form.retener4ta && total * tipoCambio > 1500 ? "retencion4ta" : "ninguno", codigoSunat: "" }
     : form.impuestoManual ? { tipo: form.impuestoTipo, codigoSunat: form.codigoSunat } : sugerido;
-  const puedeYaPagado = form.condicion === "contado" && !esNC;
+  const ocpElegida = form.ordenCompraProveedor ? ocps.find((o) => o._id === form.ordenCompraProveedor) : null;
+  // Por rendición el neto ya lo pagó el trabajador: el comprobante nace pagado y se le devuelve desde la tabla Rendición.
+  const porRendicion = ocpElegida?.medioPago === "rendicion";
+  const puedeYaPagado = form.condicion === "contado" && !esNC && !porRendicion;
   const previaNota = esNC && origen ? vistaPreviaNota({ totalNota: total, saldoOrigen: origen.saldoNeto }) : null;
-  const cuentasPago = cuentasPara({ cuentas, lado: "compra", concepto: "neto", impuesto: { tipo: imp.tipo }, moneda: form.moneda }).origen;
+  const cuentasPago = cuentasPara({ cuentas, lado: "compra", concepto: "neto", impuesto: { tipo: imp.tipo }, moneda: form.moneda }).origen
+    .filter((c) => ocpElegida?.medioPago !== "caja_chica" || c.cajaChica?.activa);
   const avisoCuentaPago = form.yaPagado ? avisoMoneda(cuentas.find((c) => c._id === form.pagoCuenta), form.moneda) : null;
   const { tasa, monto } = calcularImpuesto({ ...imp, total, moneda: form.moneda, tipoCambio });
   const quienDeposita = imp.tipo === "detraccion" ? form.quienDeposita : "nosotros";
@@ -362,6 +366,11 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
           </div>
         </div>
 
+        {porRendicion && (
+          <p className="text-xs text-purple-700 bg-purple-50 rounded-lg p-3">
+            {ocpElegida.codigo} es por rendición: el neto lo pagó {ocpElegida.personaRendicion || "el trabajador"}, así que el comprobante queda pagado. La devolución se registra en Por pagar › Rendición.
+          </p>
+        )}
         {puedeYaPagado && (
           <div className="rounded-xl border border-gray-100 p-4 space-y-3">
             <label className="text-xs text-gray-600 flex items-center gap-1.5">

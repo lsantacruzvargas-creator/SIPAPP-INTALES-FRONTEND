@@ -13,6 +13,7 @@ const CUENTAS = [
   ["difCambioGanancia", "Diferencia de cambio — ganancia"], ["ventasServicios", "Ventas de servicios"],
   ["ventasProductos", "Ventas de productos fabricados"], ["ventasMercaderias", "Ventas de mercaderías"],
   ["comprasDefecto", "Compras por defecto (vacía: cada comprobante con su cuenta)"],
+  ["rendicionesPorPagar", "Rendiciones por pagar al trabajador (ej. 469)"],
 ];
 // Contrapartida de cada ingreso/egreso manual de Tesorería (si el movimiento no trae su cuenta).
 const MANUALES = [["aporte", "Aporte (ej. 50 o 52)"], ["prestamo", "Préstamo (ej. 45)"], ["retiro", "Retiro (ej. 14)"], ["gasto_bancario", "Gasto bancario (6391)"], ["otros", "Otros"]];

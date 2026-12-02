@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha, fechaHoyLima } from "../../utils/fecha";
-import { FILTROS_VACIOS, filtrarOCPs, aplanarItemsOCP, money } from "../../utils/compras";
+import { FILTROS_VACIOS, filtrarOCPs, aplanarItemsOCP, money, etiquetaMedioPago } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
@@ -157,7 +157,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
       ? filtradas.map((o) => ({
         OCP: o.codigo, "LICITACIÓN": o.licitacion?.codigo || "", "LICITADO POR": celda(o.licitacion?.creadoPor || ""), FECHA: fecha(o.fecha), PROVEEDOR: celda(o.proveedorRazonSocial), RUC: o.proveedorRuc,
         "ÍTEMS": o.items.length, MONEDA: o.moneda, SUBTOTAL: o.subtotal, IGV: o.igv, TOTAL: o.total,
-        "FORMA DE PAGO": celda(o.formaPago), ESTADO: o.anulada ? "Anulada" : "Vigente",
+        "FORMA DE PAGO": celda(o.formaPago), "PAGO POR": celda(etiquetaMedioPago(o)), ESTADO: o.anulada ? "Anulada" : "Vigente",
         "ESTADO DE PAGO": o.anulada ? "—" : estadoPago(o).label,
         ...(recepcion ? {
           "FECHA RECEPCIÓN": o.fechaRecepcion ? fecha(o.fechaRecepcion) : "", RECEPTOR: celda(o.receptor || ""),
@@ -272,7 +272,10 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                     <td className={`${td} text-right`}>{o.items.length}</td>
                     <td className={`${td} text-xs`}>{o.moneda}</td>
                     <td className={`${td} text-right font-medium`}>{money(o.total, o.moneda)}</td>
-                    <td className={`${td} text-xs`}>{o.formaPago || "—"}</td>
+                    <td className={`${td} text-xs`}>
+                      {o.formaPago || "—"}
+                      <span className="block text-[11px] text-purple-700">{etiquetaMedioPago(o)}</span>
+                    </td>
                     <td className={td}>
                       <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${o.anulada ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700"}`}>
                         {o.anulada ? "Anulada" : "Vigente"}

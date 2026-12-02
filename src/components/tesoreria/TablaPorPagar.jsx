@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha, fechaHoyLima } from "../../utils/fecha";
-import { money } from "../../utils/compras";
+import { money, etiquetaMedioPago } from "../../utils/compras";
 import { FILTROS_TESORERIA, filtrarFacturas, semaforo, etiquetaImpuesto, etiquetaComprobante, creditoFiscalDe } from "../../utils/tesoreria";
 import { sumarPorMoneda, textoMontos, exportarHoja, filasSubtotal } from "../../utils/exportarTabla";
 import TablaScroll from "../TablaScroll";
@@ -9,11 +9,15 @@ import PromptAccion from "../PromptAccion";
 import ModalMovimiento from "./ModalMovimiento";
 import ModalAplicarNota from "./ModalAplicarNota";
 import ModalArchivosPago from "./ModalArchivosPago";
+import ModalDevolucionRendicion, { ModalVoucherDevolucion } from "./ModalDevolucionRendicion";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 const fecha = (d) => (d ? formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const COLOR_VENC = { vencida: "text-red-600 font-semibold", por_vencer: "text-amber-600", al_dia: "text-gray-600" };
+// Tablas por medio de pago de la OC; un comprobante sin OC (o de flete) se paga por depósito.
+const MEDIOS = [["todo", "Todo"], ["deposito", "Depósito"], ["caja_chica", "Caja chica"], ["rendicion", "Rendición"]];
+const medioOcp = (o) => o?.medioPago || "deposito";
 const Check = ({ ok, visible = true }) => (visible ? <span className={ok ? "text-emerald-600" : "text-gray-300"}>{ok ? "☑" : "☐"}</span> : <span className="text-gray-300">—</span>);
 
 // El tipo puede partirse en líneas; la serie-número no.
@@ -25,6 +29,11 @@ const Comprobante = ({ texto }) => {
 export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
   const [datos, setDatos] = useState({ ocps: [], facturas: [] });
   const [vista, setVista] = useState("oc");
+  const [medio, setMedio] = useState("todo");
+  const [estadoDev, setEstadoDev] = useState("pendiente");
+  const [devolviendo, setDevolviendo] = useState(null);
+  const [voucherDe, setVoucherDe] = useState(null);
+  const [voucherCambio, setVoucherCambio] = useState(false);
   const [filtros, setFiltros] = useState(FILTROS_TESORERIA);
   const [pagando, setPagando] = useState(null);
   const [aplicando, setAplicando] = useState(null);
@@ -54,8 +63,13 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
   };
 
   const set = (campo) => (e) => setFiltros((f) => ({ ...f, [campo]: e.target.value }));
-  const facturas = filtrarFacturas(datos.facturas, filtros, { lado: "compra", hoyIso });
-  const ocps = datos.ocps.filter((o) => !filtros.tercero || `${o.proveedorRazonSocial} ${o.proveedorRuc}`.toLowerCase().includes(filtros.tercero.toLowerCase()));
+  const delMedio = (m) => medio === "todo" || m === medio;
+  const facturas = filtrarFacturas(datos.facturas, filtros, { lado: "compra", hoyIso }).filter((f) => delMedio(medioOcp(f.ordenCompraProveedor)));
+  const busca = (texto) => !filtros.tercero || texto.toLowerCase().includes(filtros.tercero.toLowerCase());
+  const ocps = datos.ocps.filter((o) => delMedio(medioOcp(o)) && busca(`${o.proveedorRazonSocial} ${o.proveedorRuc} ${o.personaRendicion || ""}`));
+  const rendiciones = medio !== "rendicion" ? [] : ocps.filter((o) => !estadoDev || (estadoDev === "pendiente" ? !o.devolucion : !!o.devolucion));
+  const comprobantesDe = (o) => datos.facturas.filter((f) => String(f.ordenCompraProveedor?._id || f.ordenCompraProveedor) === String(o._id));
+  const pendienteDev = sumarPorMoneda(rendiciones.filter((o) => !o.devolucion), (o) => o.total, (o) => o.moneda);
 
   const monedaOc = (o) => o.moneda;
   const subOc = {
@@ -76,7 +90,14 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
     saldoNeto: sumarPorMoneda(deudas, (f) => f.saldoNeto, monedaFp),
     saldoImpuesto: sumarPorMoneda(facturas, (f) => f.saldoImpuesto),
   };
-  const exportarExcel = () => (vista === "oc"
+  const exportarExcel = () => (medio === "rendicion"
+    ? exportarHoja("por-pagar-rendiciones.xlsx", "Rendición", rendiciones.map((o) => ({
+      OC: o.codigo, FECHA: fecha(o.fecha), PROVEEDOR: o.proveedorRazonSocial, "SE DEVUELVE A": o.personaRendicion, MONEDA: o.moneda, TOTAL: o.total,
+      COMPROBANTES: comprobantesDe(o).map((f) => `${f.serie}-${f.numero}`).join(", "),
+      ESTADO: o.devolucion ? "Devuelto" : "Pendiente devolución", "FECHA DEVOLUCIÓN": o.devolucion ? fecha(o.devolucion.fecha) : "",
+      MOVIMIENTO: o.devolucion?.codigo || "", "N° OPERACIÓN": o.devolucion?.numeroOperacion || "",
+    })), filasSubtotal("OC", { TOTAL: sumarPorMoneda(rendiciones, (o) => o.total, (o) => o.moneda) }))
+    : vista === "oc"
     ? exportarHoja("por-pagar-oc.xlsx", "Por OC", ocps.map((o) => ({
       OC: o.codigo, FECHA: fecha(o.fecha), PROVEEDOR: o.proveedorRazonSocial, MONEDA: o.moneda, TOTAL: o.total,
       FACTURADO: o.montoFacturado || 0, "POR FACTURAR": o.saldoPorFacturar, "SALDO NETO": o.saldoNeto,
@@ -106,14 +127,29 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex gap-1 border-b border-gray-200">
+        {MEDIOS.map(([v, l]) => (
+          <button key={v} onClick={() => setMedio(v)}
+            className={`px-4 py-2 text-sm -mb-px border-b-2 ${medio === v ? "border-purple-600 text-purple-700 font-medium" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-3 items-center">
-        <div className="flex rounded-lg border border-gray-200 overflow-hidden text-sm">
-          {[["oc", "Por OC"], ["factura", "Por factura"]].map(([v, l]) => (
-            <button key={v} onClick={() => setVista(v)} className={`px-3 py-2 ${vista === v ? "bg-purple-600 text-white" : "text-gray-600"}`}>{l}</button>
-          ))}
-        </div>
-        <input value={filtros.tercero} onChange={set("tercero")} placeholder="Proveedor o RUC" className={INP} />
-        {vista === "factura" && (
+        {medio !== "rendicion" && (
+          <div className="flex rounded-lg border border-gray-200 overflow-hidden text-sm">
+            {[["oc", "Por OC"], ["factura", "Por factura"]].map(([v, l]) => (
+              <button key={v} onClick={() => setVista(v)} className={`px-3 py-2 ${vista === v ? "bg-purple-600 text-white" : "text-gray-600"}`}>{l}</button>
+            ))}
+          </div>
+        )}
+        <input value={filtros.tercero} onChange={set("tercero")} placeholder={medio === "rendicion" ? "Proveedor, RUC o trabajador" : "Proveedor o RUC"} className={INP} />
+        {medio === "rendicion" && (
+          <select value={estadoDev} onChange={(e) => setEstadoDev(e.target.value)} className={INP}>
+            <option value="pendiente">Pendiente devolución</option><option value="devuelto">Devuelto</option><option value="">Todas</option>
+          </select>
+        )}
+        {medio !== "rendicion" && vista === "factura" && (
           <>
             <select value={filtros.estado} onChange={set("estado")} className={INP}>
               <option value="">Todo estado</option><option value="pendiente">Pendiente</option><option value="parcial">Parcial</option><option value="pagada">Pagada</option>
@@ -137,7 +173,56 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <TablaScroll className="overflow-x-auto">
-          {vista === "oc" ? (
+          {medio === "rendicion" ? (
+            <table className="w-full text-sm" style={{ minWidth: "1100px" }}>
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                <tr>{["OC", "Fecha", "Proveedor", "Se devuelve a", "Total", "Comprobante", "Estado", ""].map((h) => <th key={h} className="px-3 py-2 text-left whitespace-nowrap">{h}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {rendiciones.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-gray-400">{carga.cargando ? "Cargando…" : carga.error ? "No se pudieron cargar los datos." : "Sin compras por rendición"}</td></tr>}
+                {rendiciones.map((o) => {
+                  const comps = comprobantesDe(o);
+                  return (
+                    <tr key={o._id}>
+                      <td className="px-3 py-2 font-medium whitespace-nowrap">{o.codigo}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{fecha(o.fecha)}</td>
+                      <td className="px-3 py-2 min-w-48">{o.proveedorRazonSocial}</td>
+                      <td className="px-3 py-2 min-w-40">{o.personaRendicion || "—"}</td>
+                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">{money(o.total, o.moneda)}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1 items-center">
+                          {comps.map((f) => (
+                            <button key={f._id} onClick={() => setArchivosDe(f)} title="Ver archivos del comprobante"
+                              className="text-xs bg-gray-100 hover:bg-gray-200 rounded px-1.5 py-0.5 whitespace-nowrap">{f.serie}-{f.numero}</button>
+                          ))}
+                          {o.saldoPorFacturar > 0.1 && <button onClick={() => onRegistrarFactura({ ocpId: o._id })} className="text-xs text-purple-600 hover:text-purple-800 whitespace-nowrap">+ Registrar comprobante</button>}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {o.devolucion
+                          ? <span className="text-xs text-emerald-700 bg-emerald-50 rounded px-2 py-0.5">Devuelto {fecha(o.devolucion.fecha)} · {o.devolucion.codigo}</span>
+                          : <span className="text-xs text-amber-700 bg-amber-50 rounded px-2 py-0.5">Pendiente devolución</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                        {o.devolucion
+                          ? <button onClick={() => setVoucherDe(o)} className="text-xs text-gray-600 hover:text-gray-800">Voucher{o.devolucion.archivos?.length ? ` (${o.devolucion.archivos.length})` : ""}</button>
+                          : <button onClick={() => setDevolviendo(o)} disabled={recargando} className="text-xs text-purple-600 hover:text-purple-800 disabled:opacity-40">Registrar devolución</button>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              {rendiciones.length > 0 && (
+                <tfoot className="bg-gray-50 font-semibold text-gray-700">
+                  <tr>
+                    <td colSpan={4} className="px-3 py-2">Subtotal ({rendiciones.length} OC)</td>
+                    <td className="px-3 py-2 tabular-nums">{textoMontos(sumarPorMoneda(rendiciones, (o) => o.total, (o) => o.moneda))}</td>
+                    <td colSpan={3} className="px-3 py-2 text-xs font-normal text-gray-500">{Object.keys(pendienteDev).length ? `Pendiente de devolver: ${textoMontos(pendienteDev)}` : ""}</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          ) : vista === "oc" ? (
             <table className="w-full text-sm" style={{ minWidth: "1000px" }}>
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>{["OC", "Fecha", "Proveedor", "Total", "Facturado", "Por facturar", "Saldo neto", "Saldo impuesto", "Próx. vencimiento", ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}</tr>
@@ -148,7 +233,10 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                   const sem = semaforo(o.proximoVencimiento, o.saldoNeto + o.saldoImpuesto > 0.009, hoyIso);
                   return (
                     <tr key={o._id}>
-                      <td className="px-3 py-2 font-medium">{o.codigo}</td>
+                      <td className="px-3 py-2 font-medium">
+                        {o.codigo}
+                        {medio === "todo" && <span className="block text-[11px] font-normal text-purple-700 whitespace-nowrap">{etiquetaMedioPago(o)}</span>}
+                      </td>
                       <td className="px-3 py-2">{fecha(o.fecha)}</td>
                       <td className="px-3 py-2">{o.proveedorRazonSocial}</td>
                       <td className="px-3 py-2 tabular-nums">{money(o.total, o.moneda)}</td>
@@ -244,6 +332,16 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
           if (voucherFallido) setError("El pago se registró, pero el voucher no se subió: súbelo desde «Archivos».");
           recargar();
         }} />}
+      {devolviendo && <ModalDevolucionRendicion ocp={devolviendo} onClose={() => setDevolviendo(null)}
+        onGuardado={(_, { voucherFallido } = {}) => {
+          setDevolviendo(null);
+          if (voucherFallido) setError("La devolución se registró, pero el voucher no se subió: súbelo desde «Voucher».");
+          recargar();
+        }} />}
+      {voucherDe && (
+        <ModalVoucherDevolucion ocp={voucherDe} onCambio={() => setVoucherCambio(true)}
+          onClose={() => { setVoucherDe(null); if (voucherCambio) { setVoucherCambio(false); recargar(); } }} />
+      )}
       {archivosDe && (
         <ModalArchivosPago factura={archivosDe} onCambio={() => setArchivosCambiaron(true)}
           onClose={() => { setArchivosDe(null); if (archivosCambiaron) { setArchivosCambiaron(false); recargar(); } }} />

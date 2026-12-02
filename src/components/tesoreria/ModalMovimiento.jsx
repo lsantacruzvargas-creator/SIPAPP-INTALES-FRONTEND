@@ -42,7 +42,11 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
   const cuotaId = partes.find((p) => p.clave === form.parte)?.cuotaId;
 
   const tipo = tipoMovimientoEsperado({ lado, concepto: form.concepto, impuesto: d.impuesto });
-  const { origen, destino } = cuentasPara({ cuentas, lado, concepto: form.concepto, impuesto: d.impuesto, moneda });
+  const cuentasDoc = cuentasPara({ cuentas, lado, concepto: form.concepto, impuesto: d.impuesto, moneda });
+  // El neto de una OC por caja chica sale de una caja chica (el servidor lo exige).
+  const soloCajaChica = lado === "compra" && form.concepto === "neto" && d.ordenCompraProveedor?.medioPago === "caja_chica";
+  const origen = soloCajaChica ? cuentasDoc.origen.filter((c) => c.cajaChica?.activa) : cuentasDoc.origen;
+  const { destino } = cuentasDoc;
   const esDetraccion = form.concepto === "impuesto" && d.impuesto?.tipo === "detraccion";
   const etiquetaOperacion = tipo === "retencion" ? "N° de comprobante de retención"
     : esDetraccion ? "N° de constancia de depósito" : "N° de operación";
@@ -144,6 +148,7 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
             </label>
           )}
         </div>
+        {soloCajaChica && <p className="text-xs text-gray-500">La OC {d.ordenCompraProveedor.codigo} se paga con caja chica.</p>}
         {aviso && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">{aviso}</p>}
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">

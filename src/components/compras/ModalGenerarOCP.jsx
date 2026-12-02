@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
-import { totalesOCP, money } from "../../utils/compras";
+import { totalesOCP, money, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import SelectFormaPago from "../SelectFormaPago";
 import { conBloqueo } from "../../utils/bloqueoApi";
@@ -17,6 +17,8 @@ function gruposDesde(lic) {
       moneda: p.moneda,
       afectoIgv: true,
       formaPago: "Factura a 30 días",
+      medioPago: "deposito",
+      personaRendicion: "",
       lugarEntrega: "",
       fechaEntrega: "",
       observaciones: p.observaciones || "",
@@ -54,6 +56,8 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
         if (!(Number(it.cantidad) > 0)) return setError(`${g.razonSocial}: cantidad inválida en "${it.descripcion}".`);
         if (it.precioUnitario === "" || !(Number(it.precioUnitario) >= 0)) return setError(`${g.razonSocial}: falta el precio de "${it.descripcion}".`);
       }
+      if (g.medioPago === "rendicion" && !g.personaRendicion.trim()) return setError(`${g.razonSocial}: indica quién compra por rendición (a quién se le devuelve).`);
+      if (g.medioPago === "caja_chica" && g.moneda !== "PEN") return setError(`${g.razonSocial}: la caja chica solo paga en soles.`);
     }
     setGenerando(true);
     setError("");
@@ -65,6 +69,8 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
           moneda: g.moneda,
           afectoIgv: g.afectoIgv,
           formaPago: g.formaPago,
+          medioPago: g.medioPago,
+          personaRendicion: g.medioPago === "rendicion" ? g.personaRendicion.trim() : "",
           lugarEntrega: g.lugarEntrega,
           // Mediodía de Lima: un "YYYY-MM-DD" pelado se guarda como 00:00 UTC y
           // se mostraría como el día anterior en hora Lima.
@@ -131,6 +137,19 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
                   <label className="text-xs text-gray-500">Fecha de entrega
                     <input type="date" value={g.fechaEntrega} onChange={(e) => setGrupo(idx, "fechaEntrega", e.target.value)} className={`${INP} w-full mt-1`} />
                   </label>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <label className="text-xs text-gray-500">Pago por
+                    <select value={g.medioPago} onChange={(e) => setGrupo(idx, "medioPago", e.target.value)} className={`${INP} w-full mt-1`}>
+                      {MEDIOS_PAGO_OCP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </label>
+                  {g.medioPago === "rendicion" && (
+                    <label className="text-xs text-gray-500 md:col-span-2">Quién compra (se le devuelve el total de la OC)
+                      <input value={g.personaRendicion} maxLength={120} onChange={(e) => setGrupo(idx, "personaRendicion", e.target.value)}
+                        placeholder="Nombre del trabajador" className={`${INP} w-full mt-1`} />
+                    </label>
+                  )}
                 </div>
                 <label className="flex items-center gap-2 text-xs text-gray-600">
                   <input type="checkbox" checked={g.afectoIgv} onChange={(e) => setGrupo(idx, "afectoIgv", e.target.checked)} />

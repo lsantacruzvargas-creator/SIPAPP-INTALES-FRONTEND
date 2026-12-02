@@ -921,3 +921,24 @@ Revisión de las 10 heurísticas de Nielsen en todo el frontend; corregidos los 
 - **Runbook de despliegue, ventana de mantenimiento, un solo proceso Node, reversión, decisiones abiertas y deuda
   diferida (también la del frontend):** `Backend/docs/ESTADO-PROYECTO.md`, sección «Facturación parcial por partidas —
   runbook de despliegue». Backend y Frontend se despliegan juntos.
+
+## Hecho (2026-12-02) — medio de pago de la OC a proveedor: depósito, caja chica o rendición
+
+- Al generar la OC desde la licitación se elige **«Pago por»**: Depósito (por defecto, y el de las OC antiguas), Caja chica
+  (solo en soles) o Rendición (pide **quién compra**, texto libre). `OrdenCompraProveedor.medioPago` + `personaRendicion`.
+- Tesorería › Por pagar tiene las pestañas **Todo / Depósito / Caja chica / Rendición**. Un comprobante sin OC o de flete
+  cuenta como depósito.
+- **Caja chica:** el neto de la factura solo se paga desde una cuenta con caja chica activa (lo exige
+  `registrarMovimiento`; el modal solo ofrece esas cuentas).
+- **Rendición** (decisiones del usuario): el trabajador paga al proveedor al contado con su dinero → la factura de esa OC
+  nace con el neto pagado (`FacturaProveedor.pagadoPorRendicion`, sin movimiento) y no admite «Ya se pagó». Al
+  trabajador se le devuelve **siempre el total de la OC**, una sola vez (índice único parcial), antes o después de que
+  llegue la factura: `POST /tesoreria/rendiciones/:ocpId/devolucion` crea un egreso `concepto: "rendicion"` con voucher.
+  En la tabla: «Pendiente devolución» / «Devuelto». Anular el egreso la devuelve a pendiente.
+- **Asientos:** la compra suma `D 42 / H rendicionesPorPagar` por el neto; la devolución `D rendicionesPorPagar / H 10x`.
+  Cuenta en Contabilidad › Configuración, semilla **469** (el PCGE cargado no trae 4699).
+- Flujo de pagos proyectado: la OC por rendición aparece como «Devolución de rendición» por el total mientras no se
+  devuelva (no como «OC sin facturar»).
+- Pendientes / por confirmar: que el contador confirme la cuenta (469 o una divisionaria, o 1413 si se le entrega
+  dinero antes); en US$ la devolución va al TC del día sin diferencia de cambio contra el TC de la factura; el medio de
+  pago no se edita después de generar la OC; el egreso de devolución pagado con caja chica entra a su rendición.

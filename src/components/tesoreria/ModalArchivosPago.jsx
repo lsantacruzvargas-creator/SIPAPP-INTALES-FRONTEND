@@ -9,7 +9,7 @@ import useConfirmar from "../../hooks/useConfirmar";
 const ACCEPT = "application/pdf,image/*";
 const fecha = (d) => formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" });
 
-function ListaArchivos({ archivos, onQuitar }) {
+export function ListaArchivos({ archivos, onQuitar }) {
   if (!archivos?.length) return <p className="text-xs text-gray-400">Sin archivos</p>;
   return (
     <ul className="space-y-1">
@@ -26,7 +26,7 @@ function ListaArchivos({ archivos, onQuitar }) {
   );
 }
 
-function BotonSubir({ texto, subiendo, onArchivo }) {
+export function BotonSubir({ texto, subiendo, onArchivo }) {
   return (
     <label className={`inline-block text-xs font-medium text-purple-600 hover:text-purple-800 cursor-pointer ${subiendo ? "opacity-50 pointer-events-none" : ""}`}>
       {subiendo ? "Subiendo…" : texto}

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha } from "../../utils/fecha";
-import { money, idDe } from "../../utils/compras";
+import { money, idDe, etiquetaMedioPago } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import ArchivosProveedor from "./ArchivosProveedor";
 import { conBloqueo } from "../../utils/bloqueoApi";
@@ -71,6 +71,7 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
             {dato("Fecha", formatearFecha(ocp.fecha))}
             {dato("Licitación", ocp.licitacion?.codigo)}
             {dato("Forma de pago", ocp.formaPago)}
+            {dato("Pago por", etiquetaMedioPago(ocp))}
             {dato("Lugar de entrega", ocp.lugarEntrega)}
             {dato("Fecha de entrega", ocp.fechaEntrega ? formatearFecha(ocp.fechaEntrega) : "")}
             {dato("Emitida por", ocp.emitidaPor)}

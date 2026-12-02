@@ -86,3 +86,11 @@ export function crearFila() {
     return siguiente;
   };
 }
+
+// Con qué dinero se paga la OC a proveedor (Tesorería › Por pagar la separa en tablas).
+export const MEDIOS_PAGO_OCP = [["deposito", "Depósito"], ["caja_chica", "Caja chica"], ["rendicion", "Rendición"]];
+export const etiquetaMedioPago = (o) => {
+  const medio = o?.medioPago || "deposito";
+  const label = MEDIOS_PAGO_OCP.find(([v]) => v === medio)?.[1] || medio;
+  return medio === "rendicion" && o.personaRendicion ? `${label} · ${o.personaRendicion}` : label;
+};

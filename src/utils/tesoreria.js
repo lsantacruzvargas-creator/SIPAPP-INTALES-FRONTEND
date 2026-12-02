@@ -149,6 +149,7 @@ export const textoCuenta = (c) =>
 export function referenciaMovimiento(m) {
   if (m.conceptoManual) return { documento: etiquetaConceptoManual(m.conceptoManual), tercero: m.descripcion || "", parte: "Manual" };
   if (m.concepto === "caja_chica") return { documento: "Gasto de caja chica", tercero: m.descripcion || "", parte: "Caja chica" };
+  if (m.concepto === "rendicion") return { documento: "Devolución de rendición", tercero: m.descripcion || "", parte: "Rendición" };
   return { documento: m.documentoRef?.comprobante || "", tercero: m.documentoRef?.tercero || "", parte: m.concepto === "neto" ? "Neto" : "Impuesto" };
 }
 
