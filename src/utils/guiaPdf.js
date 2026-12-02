@@ -5,10 +5,11 @@ import { formatearFecha, formatearFechaHora } from "./fecha";
 import { DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { MODALIDAD_TRASLADO, MOTIVO_TRASLADO, UNIDAD_PESO } from "./catalogosSunat";
 
-// Formato copiado del guiaPdf.js de SIPAPP-HUAQUIAN, con el logo de Intales y
-// sin marca de agua ni tira de marcas al pie (mismo criterio que facturaPdf.js).
+// Formato copiado del guiaPdf.js de SIPAPP-HUAQUIAN, con el logo y la marca de
+// agua de Intales (mismo criterio que facturaPdf.js), sin tira de marcas al pie.
 const AZUL = [217, 226, 243];
 const M = 14;
+const ANCHO_MARCA_AGUA = 120;
 
 // Sin el código del catálogo: "01 — Venta" → "Venta".
 const sinCodigo = (lista, valor) => (lista.find((x) => x.valor === valor)?.label ?? valor ?? "").replace(/^\w+ — /, "");
@@ -32,6 +33,7 @@ export async function generarGuiaPdf(guia) {
   const g = guia;
   const doc = new jsPDF({ compress: true });
   const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
   const R = PAGE_W - M;
   const CONTENT_W = PAGE_W - M * 2;
 
@@ -39,6 +41,21 @@ export async function generarGuiaPdf(guia) {
     cargarImagen("/assets/logos/intales_logo.jpeg"),
     QRCode.toDataURL(g.sunat.linkSunat, { margin: 0, errorCorrectionLevel: "M", width: 400 }),
   ]);
+
+  // La marca de agua va debajo de todo: se pinta al abrir cada página (también
+  // las que agrega autoTable o el salto antes del bloque del QR).
+  const marcaAgua = () => {
+    if (!logo) return;
+    const w = ANCHO_MARCA_AGUA;
+    const h = w * (logo.naturalHeight / logo.naturalWidth);
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.08 }));
+    doc.addImage(logo, formatoImagen(logo), (PAGE_W - w) / 2, (PAGE_H - h) / 2, w, h);
+    doc.restoreGraphicsState();
+  };
+  marcaAgua();
+  doc.internal.events.subscribe("addPage", marcaAgua);
+
   doc.setTextColor(0);
   doc.setDrawColor(0);
 
@@ -169,7 +186,7 @@ export async function generarGuiaPdf(guia) {
     `Indicador de retorno de vehículo vacío: ${siNo(g.retornoVehiculoVacio)}`,
   ];
   const altoBloque = Math.max((lineasPeso.length + lineasTraslado.length + 2) * 4.3, QR + 12);
-  if (y + altoBloque > doc.internal.pageSize.getHeight() - 15) { doc.addPage(); y = 18; }
+  if (y + altoBloque > PAGE_H - 15) { doc.addPage(); y = 18; }
 
   const yBloque = y;
   doc.setFont("helvetica", "normal");
