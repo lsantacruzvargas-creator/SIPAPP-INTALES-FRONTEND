@@ -185,18 +185,20 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   };
 
   // Misma navegación que DetalleOrdenTrabajo.jsx: un ítem por cada OT de la OC.
+  // Una OT anulada no se despacha: la GRE solo lleva las vigentes.
+  const otsVigentes = ots.filter(o => !o.anulado);
   const crearGREDesdeOC = () => {
-    if (!ots.length) return;
-    const empresa = ots[0].empresa;
+    if (!otsVigentes.length) return;
+    const empresa = otsVigentes[0].empresa;
     const numeroOCCliente = (ordenActual.numeroOrden || "").trim();
     navigate("/facturacion-electronica/guias/emitir", {
       state: {
         prellenarGRE: {
-          items: ots.map(o => ({ descripcion: o.titulo, cantidad: o.cantidad || 1, unidad: "NIU" })),
+          items: otsVigentes.map(o => ({ descripcion: o.titulo, cantidad: o.cantidad || 1, unidad: "NIU" })),
           destinatario: empresa
             ? { schemeID: "6", numDoc: empresa.ruc || "", nombre: empresa.razonSocial || "" }
             : undefined,
-          ordenesTrabajo: ots.map(o => o._id),
+          ordenesTrabajo: otsVigentes.map(o => o._id),
           ordenCompra: ordenActual._id,
           ...(numeroOCCliente ? { observaciones: `OC N° ${numeroOCCliente}` } : {}),
         },
@@ -718,7 +720,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
 
             {puedeGenerarGRE && ots.length > 0 && (gres.length === 0 ? (
               <TarjetaRelacion tipo="gre" vacio
-                onCrear={!orden.anulado ? crearGREDesdeOC : undefined} crearLabel="GRE" />
+                onCrear={!orden.anulado && otsVigentes.length ? crearGREDesdeOC : undefined} crearLabel="GRE" />
             ) : (
               <TarjetaRelacion tipo="gre"
                 codigo={gres.length === 1 ? codigoDeGuia(gres[0]) : `${gres.length} guías`}
@@ -736,7 +738,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
                     ))}
                   </div>
                 )}
-                {!orden.anulado && (
+                {!orden.anulado && otsVigentes.length > 0 && (
                   <button type="button"
                     onClick={(e) => { e.stopPropagation(); crearGREDesdeOC(); }}
                     className="text-xs text-blue-600 hover:text-blue-800 underline mt-0.5">
