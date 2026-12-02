@@ -4,6 +4,7 @@ import { formatearFecha } from "../../utils/fecha";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
 import ModalCuadroComparativo from "./ModalCuadroComparativo";
+import BadgePrioridad from "./BadgePrioridad";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
@@ -49,6 +50,7 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
                 <th className="px-3 py-3 text-left">SC</th>
                 <th className="px-3 py-3 text-left">Fecha SC</th>
                 <th className="px-3 py-3 text-left">Origen</th>
+                <th className="px-3 py-3 text-left">Prioridad</th>
                 <th className="px-3 py-3 text-left">Tipo</th>
                 <th className="px-3 py-3 text-left">Tipo de artículo</th>
                 <th className="px-3 py-3 text-left">Descripción</th>
@@ -62,9 +64,9 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
               </tr>
             </thead>
             {cargando ? (
-              <tbody><tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr></tbody>
+              <tbody><tr><td colSpan={16} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr></tbody>
             ) : lics.length === 0 ? (
-              <tbody><tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Sin licitaciones abiertas</td></tr></tbody>
+              <tbody><tr><td colSpan={16} className="px-4 py-8 text-center text-gray-400">Sin licitaciones abiertas</td></tr></tbody>
             ) : lics.map((lic) => {
               const n = lic.items.length || 1;
               // Celdas de la licitación: solo en la primera fila, abarcando todos sus ítems.
@@ -80,6 +82,7 @@ export default function TablaLicitaciones({ catalogos, onAdjudicado }) {
                         <td className="px-3 py-2 font-mono text-xs text-gray-500">{it.scCodigo}</td>
                         <td className="px-3 py-2 text-xs text-gray-500">{sc.createdAt ? formatearFecha(sc.createdAt) : "—"}</td>
                         <td className="px-3 py-2 text-xs">{origen(sc)}</td>
+                        <td className="px-3 py-2"><BadgePrioridad valor={sc.prioridad} /></td>
                         <td className="px-3 py-2">
                           <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${it.tipo === "servicio" ? "bg-cyan-50 text-cyan-700" : "bg-amber-50 text-amber-700"}`}>
                             {it.tipo === "servicio" ? "Servicio" : "Material"}

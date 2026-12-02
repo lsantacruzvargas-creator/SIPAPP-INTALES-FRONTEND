@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import SelectorTipoArticulo from "../SelectorTipoArticulo";
+import { PRIORIDADES_SC, prioridadSC } from "../../utils/compras";
 
 const INP = "border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 w-full";
 const lineaVacia = () => ({ key: `${Date.now()}-${Math.random()}`, tipo: "material", tipoArticulo: "", descripcion: "", cantidad: "", unidad: "und", centroCosto: "" });
@@ -10,6 +11,7 @@ const lineaVacia = () => ({ key: `${Date.now()}-${Math.random()}`, tipo: "materi
 export default function ModalNuevaSC({ catalogos, onTipoCreado, onClose, onCreada }) {
   const [lineas, setLineas] = useState(() => [lineaVacia()]);
   const [observaciones, setObservaciones] = useState("");
+  const [prioridad, setPrioridad] = useState("media");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const [exito, setExito] = useState("");
@@ -28,6 +30,7 @@ export default function ModalNuevaSC({ catalogos, onTipoCreado, onClose, onCread
     const r = await fetchAuth("/solicitudes-compra", {
       method: "POST",
       body: JSON.stringify({
+        prioridad,
         observaciones,
         items: lineas.map((l) => ({
           tipo: l.tipo, descripcion: l.descripcion, unidad: l.unidad, cantidad: Number(l.cantidad),
@@ -81,6 +84,14 @@ export default function ModalNuevaSC({ catalogos, onTipoCreado, onClose, onCread
           ))}
           <button type="button" onClick={() => setLineas((prev) => [...prev, lineaVacia()])}
             className="text-sm text-purple-600 hover:text-purple-800">+ Agregar línea</button>
+
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Prioridad</label>
+            <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)}
+              className={`border border-gray-200 rounded-lg px-2 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-300 w-48 ${prioridadSC(prioridad).clase}`}>
+              {PRIORIDADES_SC.map((p) => <option key={p.valor} value={p.valor}>{p.label}</option>)}
+            </select>
+          </div>
 
           <div>
             <label className="text-xs text-gray-500 block mb-1">Observaciones</label>

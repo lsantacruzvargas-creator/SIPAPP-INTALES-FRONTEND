@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, getUsuario } from "../utils/fetchAuth";
+import { PRIORIDADES_SC, prioridadSC } from "../utils/compras";
 import SelectorMateriales from "./SelectorMateriales";
 import ModalSolicitudCompra from "./ModalSolicitudCompra";
 
@@ -14,6 +15,7 @@ export default function ModalRequerimiento({ ot, onClose, onCreado }) {
   const [solicitanteBloqueado, setSolicitanteBloqueado] = useState(false);
   const [items, setItems] = useState([]);
   const [observaciones, setObservaciones] = useState("");
+  const [prioridad, setPrioridad] = useState("media");
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const [solicitudAbierta, setSolicitudAbierta] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -77,6 +79,7 @@ export default function ModalRequerimiento({ ot, onClose, onCreado }) {
       solicitadoPor: personaSel?.nombre || "",
       dni: personaSel?.dni || "",
       personal: personalId,
+      prioridad,
       observaciones,
       items: items.map((it) => it.esSolicitudCompra
         ? { esSolicitudCompra: true, cantidad: it.cantidad, categoriaMaterial: it.categoriaMaterial, categoriaNombre: it.categoriaNombre, camposCompra: it.camposCompra, tipoArticulo: it.tipoArticulo }
@@ -170,6 +173,14 @@ export default function ModalRequerimiento({ ot, onClose, onCreado }) {
                 <button onClick={() => quitarItem(it.key)} className="text-gray-300 hover:text-red-500 transition">✕</button>
               </div>
             ))}
+          </div>
+
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">Prioridad</label>
+            <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)}
+              className={`border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-300 w-48 ${prioridadSC(prioridad).clase}`}>
+              {PRIORIDADES_SC.map((p) => <option key={p.valor} value={p.valor}>{p.label}</option>)}
+            </select>
           </div>
 
           <div>

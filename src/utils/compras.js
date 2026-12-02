@@ -87,6 +87,15 @@ export function crearFila() {
   };
 }
 
+// Prioridad de la SC (de la más a la menos urgente); la OC muestra la más urgente de sus ítems.
+export const PRIORIDADES_SC = [
+  { valor: "emergencia", label: "Emergencia", clase: "bg-red-600 text-white" },
+  { valor: "urgente", label: "Urgente", clase: "bg-yellow-300 text-yellow-900" },
+  { valor: "media", label: "Media", clase: "bg-gray-100 text-gray-600" },
+  { valor: "baja", label: "Baja", clase: "bg-gray-50 text-gray-400" },
+];
+export const prioridadSC = (valor) => PRIORIDADES_SC.find((p) => p.valor === valor) || PRIORIDADES_SC[2];
+
 // Con qué dinero se paga la OC a proveedor (Tesorería › Por pagar la separa en tablas).
 export const MEDIOS_PAGO_OCP = [["deposito", "Depósito"], ["caja_chica", "Caja chica"], ["rendicion", "Rendición"]];
 export const etiquetaMedioPago = (o) => {

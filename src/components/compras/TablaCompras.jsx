@@ -2,12 +2,13 @@ import { useState, useEffect, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha, fechaHoyLima } from "../../utils/fecha";
-import { FILTROS_VACIOS, filtrarOCPs, aplanarItemsOCP, money, etiquetaMedioPago } from "../../utils/compras";
+import { FILTROS_VACIOS, filtrarOCPs, aplanarItemsOCP, money, etiquetaMedioPago, prioridadSC } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
 import DetalleOCP from "./DetalleOCP";
 import ModalCuadroComparativo from "./ModalCuadroComparativo";
+import BadgePrioridad from "./BadgePrioridad";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -157,7 +158,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
   const exportarExcel = () => {
     const filas = vista === "oc"
       ? filtradas.map((o) => ({
-        OCP: o.codigo, "LICITACIÓN": o.licitacion?.codigo || "", "LICITADO POR": celda(o.licitacion?.creadoPor || ""), FECHA: fecha(o.fecha), PROVEEDOR: celda(o.proveedorRazonSocial), RUC: o.proveedorRuc,
+        OCP: o.codigo, PRIORIDAD: prioridadSC(o.prioridad).label, "LICITACIÓN": o.licitacion?.codigo || "", "LICITADO POR": celda(o.licitacion?.creadoPor || ""), FECHA: fecha(o.fecha), PROVEEDOR: celda(o.proveedorRazonSocial), RUC: o.proveedorRuc,
         "ÍTEMS": o.items.length, MONEDA: o.moneda, SUBTOTAL: o.subtotal, IGV: o.igv, TOTAL: o.total,
         "FORMA DE PAGO": celda(o.formaPago), "PAGO POR": celda(etiquetaMedioPago(o)), ESTADO: o.anulada ? "Anulada" : "Vigente",
         "ESTADO DE PAGO": o.anulada ? "—" : estadoPago(o).label,
@@ -168,7 +169,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
         OBSERVACIONES: celda(o.observaciones || ""),
       }))
       : items.map((it) => ({
-        FECHA: fecha(it.ocp.fecha), OCP: it.ocp.codigo, PROVEEDOR: celda(it.ocp.proveedorRazonSocial),
+        FECHA: fecha(it.ocp.fecha), OCP: it.ocp.codigo, PRIORIDAD: prioridadSC(it.prioridad).label, PROVEEDOR: celda(it.ocp.proveedorRazonSocial),
         "TIPO DE ARTÍCULO": it.tipoArticulo?.nombre || "", "DESCRIPCIÓN": celda(it.descripcion), CANTIDAD: it.cantidad,
         UNIDAD: it.unidad, "P. UNIT.": it.precioUnitario, MONEDA: it.ocp.moneda, SUBTOTAL: it.subtotal,
         "CENTRO DE COSTO": it.centroCosto?.nombre || "", OT: it.ordenTrabajo?.numeroOT || it.ordenTrabajo?.codigo || "", SC: it.scCodigo,
@@ -182,7 +183,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
 
   const th = "px-3 py-3 text-left";
   const td = "px-3 py-2";
-  const colsOC = recepcion ? 15 : 13;
+  const colsOC = recepcion ? 16 : 14;
 
   return (
     <div className="space-y-4">
@@ -247,7 +248,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
               <thead className="bg-gray-500 text-white text-xs uppercase">
                 <tr>
                   {!recepcion && <th className="px-3 py-3"><input type="checkbox" checked={todasMarcadas} onChange={toggleTodas} className="w-4 h-4" /></th>}
-                  <th className={th}>OCP</th><th className={th}>Licitación</th><th className={th}>Licitado por</th><th className={th}>Fecha</th><th className={th}>Proveedor</th>
+                  <th className={th}>OCP</th><th className={th}>Prioridad</th><th className={th}>Licitación</th><th className={th}>Licitado por</th><th className={th}>Fecha</th><th className={th}>Proveedor</th>
                   <th className="px-3 py-3 text-right">Ítems</th><th className={th}>Moneda</th><th className="px-3 py-3 text-right">Total</th>
                   <th className={th}>Forma de pago</th><th className={th}>Estado</th><th className={th}>Estado de pago</th>
                   {recepcion && <><th className={th}>Recepción</th><th className={th}>Receptor</th><th className={th}>Guía / Factura</th></>}
@@ -269,6 +270,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                       </td>
                     )}
                     <td className={`${td} font-mono text-xs`}>{o.codigo}</td>
+                    <td className={td}><BadgePrioridad valor={o.prioridad} /></td>
                     <td className={`${td} font-mono text-xs text-gray-500`}>{o.licitacion?.codigo || "—"}</td>
                     <td className={`${td} text-xs text-gray-500`}>{o.licitacion?.creadoPor || "—"}</td>
                     <td className={`${td} text-xs text-gray-500`}>{fecha(o.fecha)}</td>
@@ -310,7 +312,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
             <table className="w-full text-sm min-w-[1150px]">
               <thead className="bg-gray-500 text-white text-xs uppercase">
                 <tr>
-                  <th className={th}>Fecha</th><th className={th}>OCP</th><th className={th}>Proveedor</th><th className={th}>Tipo de artículo</th>
+                  <th className={th}>Fecha</th><th className={th}>OCP</th><th className={th}>Prioridad</th><th className={th}>Proveedor</th><th className={th}>Tipo de artículo</th>
                   <th className={th}>Descripción</th><th className="px-3 py-3 text-right">Cant.</th><th className={th}>Und.</th>
                   <th className="px-3 py-3 text-right">P. unit.</th><th className="px-3 py-3 text-right">Subtotal</th>
                   <th className={th}>Centro de costo</th><th className={th}>OT</th><th className={th}>SC</th><th className={th}>Estado de pago</th><th className="px-3 py-3" />
@@ -318,15 +320,16 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {cargando ? (
-                  <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
+                  <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
                 ) : items.length === 0 ? (
-                  <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Sin ítems para estos filtros</td></tr>
+                  <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">Sin ítems para estos filtros</td></tr>
                 ) : items.map((it) => (
                   <tr key={`${it.ocp._id}-${it._id}`} className={`hover:bg-gray-50 ${it.ocp.anulada ? "opacity-60" : ""}`}>
                     <td className={`${td} text-xs text-gray-500`}>{fecha(it.ocp.fecha)}</td>
                     <td className={`${td} font-mono text-xs`}>
                       <button onClick={() => setDetalleId(it.ocp._id)} className="text-blue-600 hover:underline">{it.ocp.codigo}</button>
                     </td>
+                    <td className={td}><BadgePrioridad valor={it.prioridad} /></td>
                     <td className={td}>{it.ocp.proveedorRazonSocial}</td>
                     <td className={`${td} text-xs`}>{it.tipoArticulo?.nombre || "—"}</td>
                     <td className={td}>{it.descripcion}</td>

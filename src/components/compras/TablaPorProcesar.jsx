@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha } from "../../utils/fecha";
-import { lineasDeSCs, idDe, crearFila } from "../../utils/compras";
+import { lineasDeSCs, idDe, crearFila, PRIORIDADES_SC, prioridadSC } from "../../utils/compras";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
 import ModalNuevaSC from "./ModalNuevaSC";
@@ -61,6 +61,13 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
     const r = await enFila(fila.sc._id, () => conBloqueo("solicitudCompra", fila.sc._id, (h) => fetchAuth(`/solicitudes-compra/${fila.sc._id}/lineas/${fila._id}`, { headers: h, method: "PATCH", body: JSON.stringify(cambios) })));
     if (r.ok) reemplazarSC(await r.json());
     else await leerError(r, "No se pudo guardar el cambio.");
+  };
+
+  const cambiarPrioridad = async (sc, prioridad) => {
+    setError("");
+    const r = await enFila(sc._id, () => conBloqueo("solicitudCompra", sc._id, (h) => fetchAuth(`/solicitudes-compra/${sc._id}/prioridad`, { headers: h, method: "PATCH", body: JSON.stringify({ prioridad }) })));
+    if (r.ok) reemplazarSC(await r.json());
+    else await leerError(r, "No se pudo cambiar la prioridad.");
   };
 
   const cambiarTipo = (fila, valor) => {
@@ -131,6 +138,7 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
                 <th className="px-3 py-3 text-left">SC</th>
                 <th className="px-3 py-3 text-left">Fecha</th>
                 <th className="px-3 py-3 text-left">Origen</th>
+                <th className="px-3 py-3 text-left">Prioridad</th>
                 <th className="px-3 py-3 text-left">Tipo</th>
                 <th className="px-3 py-3 text-left">Tipo de artículo</th>
                 <th className="px-3 py-3 text-left">Descripción</th>
@@ -143,9 +151,9 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
             </thead>
             <tbody className="divide-y divide-gray-100">
               {cargando ? (
-                <tr><td colSpan={12} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
+                <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
               ) : filas.length === 0 ? (
-                <tr><td colSpan={12} className="px-4 py-8 text-center text-gray-400">Sin solicitudes por procesar</td></tr>
+                <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">Sin solicitudes por procesar</td></tr>
               ) : filas.map((f, i) => {
                 const nuevaSC = i === 0 || filas[i - 1].sc._id !== f.sc._id;
                 return (
@@ -154,6 +162,14 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
                     <td className="px-3 py-2 font-mono text-xs text-gray-500">{nuevaSC ? f.sc.codigo : ""}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{nuevaSC ? formatearFecha(f.sc.createdAt) : ""}</td>
                     <td className="px-3 py-2 text-xs">{nuevaSC ? origen(f.sc) : ""}</td>
+                    <td className="px-3 py-2">
+                      {nuevaSC && (
+                        <select value={f.sc.prioridad || "media"} onChange={(e) => cambiarPrioridad(f.sc, e.target.value)}
+                          className={`${SEL} font-semibold ${prioridadSC(f.sc.prioridad).clase}`}>
+                          {PRIORIDADES_SC.map((x) => <option key={x.valor} value={x.valor}>{x.label}</option>)}
+                        </select>
+                      )}
+                    </td>
                     <td className="px-3 py-2">
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${f.tipo === "servicio" ? "bg-cyan-50 text-cyan-700" : "bg-amber-50 text-amber-700"}`}>
                         {f.tipo === "servicio" ? "Servicio" : "Material"}

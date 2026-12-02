@@ -9,6 +9,7 @@ import ConfirmacionAccion from "../components/ConfirmacionAccion";
 import AvisoAccion from "../components/AvisoAccion";
 import { conBloqueo } from "../utils/bloqueoApi";
 import { esPagoAntiguo } from "../utils/tesoreria";
+import BadgePrioridad from "../components/compras/BadgePrioridad";
 
 const ESTADO_ITEM = {
   pendiente: "bg-blue-100 text-blue-700",
@@ -1026,6 +1027,7 @@ export default function Requerimientos() {
                 <div>
                   <p className="font-mono text-xs text-gray-400">
                     {r.codigo}
+                    {r.prioridad && r.prioridad !== "media" && <span className="ml-1.5 font-sans"><BadgePrioridad valor={r.prioridad} /></span>}
                     {r.anulado && <span className="ml-1.5 font-sans font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-700">Anulado</span>}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
