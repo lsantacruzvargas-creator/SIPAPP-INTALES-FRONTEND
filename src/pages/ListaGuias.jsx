@@ -8,7 +8,10 @@ import {
   TIPO_GUIA,
   ESTADO_COMPROBANTE,
   estadoComprobanteClase,
+  formatearGuiaRemision,
 } from "../utils/catalogosSunat";
+import { puedeEmitirCpe, rolDeSesion } from "../utils/roles";
+import { idDe } from "../utils/cotizacionItems";
 
 const FILTROS_VACIO = { tipoGuia: "", estado: "", desde: "", hasta: "" };
 const SELECT = "input-field w-auto";
@@ -29,12 +32,17 @@ export default function ListaGuias() {
   const [seleccionada, setSeleccionada] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
+  const [ocultarFallidas, setOcultarFallidas] = useState(true);
+  const [facturando, setFacturando] = useState("");
+  const [errorFactura, setErrorFactura] = useState("");
+  const puedeFacturar = puedeEmitirCpe(rolDeSesion());
 
   const cargar = async () => {
     setCargando(true);
     setErrorCarga("");
     const params = new URLSearchParams();
     Object.entries(filtrosAplicados).forEach(([k, v]) => v && params.set(k, v));
+    if (ocultarFallidas) params.set("ocultarFallidas", "true");
     params.set("page", pagina);
     params.set("limit", 20);
     const res  = await fetchAuth(`/guias?${params.toString()}`);
@@ -44,7 +52,50 @@ export default function ListaGuias() {
     setCargando(false);
   };
 
-  useEffect(() => { cargar(); }, [filtrosAplicados, pagina]);
+  useEffect(() => { cargar(); }, [filtrosAplicados, pagina, ocultarFallidas]);
+
+  // Misma navegación que «Facturar» en el detalle de la OC: las partidas sin facturar de las cotizaciones
+  // de las OTs de la guía (OC sin partidas: la OC entera), y la factura cita la guía.
+  const facturarGuia = async (g) => {
+    const guiaRelacionada = formatearGuiaRemision(g);
+    if (!g.ordenCompra) {
+      navigate("/facturacion-electronica/emitir", { state: { guiaRelacionada, receptor: g.destinatario } });
+      return;
+    }
+    setFacturando(g._id);
+    setErrorFactura("");
+    try {
+      const [rOcs, rCots] = await Promise.all([fetchAuth("/ordenes-compra"), fetchAuth("/cotizaciones")]);
+      if (!rOcs.ok || !rCots.ok) return setErrorFactura("No se pudo cargar la OC de la guía, intenta de nuevo.");
+      const [ocs, cots] = await Promise.all([rOcs.json(), rCots.json()]);
+      const oc = ocs.find((o) => o._id === idDe(g.ordenCompra));
+      const ocTxt = g.ordenCompra.numeroOrden || g.ordenCompra.codigo;
+      if (!oc || oc.anulado) return setErrorFactura(`La OC ${ocTxt} no existe o está anulada.`);
+      const estado = oc.estadoFacturacion;
+      if (estado?.bloqueada) return setErrorFactura(`La OC ${ocTxt} está bloqueada para facturar.`);
+      let partidas = [];
+      if (oc.partidas?.length) {
+        const sinFacturar = oc.partidas.filter((p) => estado?.partidas?.find((e) => String(e._id) === String(p._id))?.estado === "sin facturar");
+        const cotsGuia = new Set((g.ordenesTrabajo || []).map((o) => idDe(o.cotizacion)).filter(Boolean));
+        const deLaGuia = sinFacturar.filter((p) => cotsGuia.has(idDe(p.cotizacion)));
+        partidas = deLaGuia.length ? deLaGuia : sinFacturar;
+        if (!partidas.length) return setErrorFactura(`La OC ${ocTxt} ya no tiene partidas por facturar.`);
+      } else if (estado?.estado !== "sin facturar" || estado?.reservada) {
+        return setErrorFactura(`La OC ${ocTxt} ya está facturada o tiene una factura en emisión.`);
+      }
+      const idsCot = new Set((partidas.length ? partidas.map((p) => idDe(p.cotizacion)) : [idDe(oc.cotizacion)]).filter(Boolean));
+      navigate("/facturacion-electronica/emitir", {
+        state: {
+          prellenarDesdeOC: { oc, partidas, cotizaciones: cots.filter((c) => idsCot.has(c._id)) },
+          guiaRelacionada,
+        },
+      });
+    } catch {
+      setErrorFactura("Error de conexión con el servidor, intenta de nuevo.");
+    } finally {
+      setFacturando("");
+    }
+  };
 
   const handleFiltro = (e) => setFiltros({ ...filtros, [e.target.name]: e.target.value });
 
@@ -95,16 +146,22 @@ export default function ListaGuias() {
         <input type="date" name="hasta" value={filtros.hasta} onChange={handleFiltro} className={SELECT} />
         <button onClick={buscar} className="btn-primary">Buscar</button>
         <button onClick={limpiar} className="text-sm text-gray-400 hover:text-gray-800 transition">Limpiar</button>
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          <input type="checkbox" checked={ocultarFallidas} onChange={(e) => { setOcultarFallidas(e.target.checked); setPagina(1); }} />
+          Ocultar rechazadas / con error
+        </label>
         <button onClick={cargar} disabled={cargando}
           className="ml-auto border border-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm hover:bg-gray-50 transition disabled:opacity-50">
           {cargando ? "Actualizando…" : "↻ Actualizar"}
         </button>
       </div>
 
+      {errorFactura && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-3">{errorFactura}</p>}
+
       {/* Tabla */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <TablaScroll className="overflow-x-auto">
-        <table className="erp-table w-full text-sm min-w-[1050px]">
+        <table className="erp-table w-full text-sm min-w-[1150px]">
           <thead className="bg-gray-50 text-xs uppercase tracking-wide border-b-2 border-gray-100">
             <tr>
               <th className="px-4 py-3 text-left">Serie-Correlativo</th>
@@ -116,18 +173,19 @@ export default function ListaGuias() {
               <th className="px-4 py-3 text-right">Peso bruto</th>
               <th className="px-4 py-3 text-center">Traslado</th>
               <th className="px-4 py-3 text-center">Estado</th>
+              <th className="px-4 py-3 text-center">Factura</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {cargando ? (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
             ) : errorCarga ? (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-red-600">
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-red-600">
                 {errorCarga}
                 <button onClick={cargar} className="ml-2 underline hover:text-red-800">Reintentar</button>
               </td></tr>
             ) : guias.length === 0 ? (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">Sin guías para los filtros aplicados</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">Sin guías para los filtros aplicados</td></tr>
             ) : (
               guias.map((g) => (
                 <tr key={g._id} className="hover:bg-gray-50 cursor-pointer transition-colors" onClick={() => setSeleccionada(g)}>
@@ -153,6 +211,20 @@ export default function ListaGuias() {
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${estadoInfo(g.estado).cls}`}>
                       {estadoInfo(g.estado).label}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {g.facturas?.length ? (
+                      g.facturas.map((f) => (
+                        <span key={f._id} className={`inline-block px-2 py-0.5 rounded-full text-xs font-mono ${estadoInfo(f.estado).cls}`}>
+                          {f.serie}-{f.correlativo}
+                        </span>
+                      ))
+                    ) : puedeFacturar && g.estado === "ACEPTADO" ? (
+                      <button onClick={() => facturarGuia(g)} disabled={!!facturando}
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 underline disabled:opacity-40">
+                        {facturando === g._id ? "Cargando…" : "+ Crear factura"}
+                      </button>
+                    ) : <span className="text-gray-400">—</span>}
                   </td>
                 </tr>
               ))

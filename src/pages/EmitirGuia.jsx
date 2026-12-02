@@ -455,6 +455,7 @@ export default function EmitirGuia() {
         } : {}),
         realizaTransbordo, retornoEnvasesVacios, retornoVehiculoVacio,
         ...(ordenesTrabajo.length ? { ordenesTrabajo } : {}),
+        ...(prellenado?.ordenCompra ? { ordenCompra: prellenado.ordenCompra } : {}),
       };
       const res  = await fetchAuth("/guias", { method: "POST", body: JSON.stringify(body) });
       const data = await res.json();

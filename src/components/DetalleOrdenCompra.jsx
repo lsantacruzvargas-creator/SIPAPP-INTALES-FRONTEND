@@ -197,6 +197,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
             ? { schemeID: "6", numDoc: empresa.ruc || "", nombre: empresa.razonSocial || "" }
             : undefined,
           ordenesTrabajo: ots.map(o => o._id),
+          ordenCompra: ordenActual._id,
           ...(numeroOCCliente ? { observaciones: `OC N° ${numeroOCCliente}` } : {}),
         },
       },

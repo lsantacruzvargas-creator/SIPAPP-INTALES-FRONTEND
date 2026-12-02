@@ -164,6 +164,9 @@ export default function EmitirComprobante() {
     }
     const pre = location.state?.prellenarDesdeOC;
     if (pre?.oc) aplicarPrellenadoOC(pre);
+    // Desde la lista de guías: la factura cita la GRE (y, sin OC, toma al destinatario como cliente).
+    if (location.state?.guiaRelacionada) setGuiaRelacionada(location.state.guiaRelacionada);
+    if (!pre?.oc && location.state?.receptor) setReceptor({ ...RECEPTOR_VACIO, ...location.state.receptor });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
