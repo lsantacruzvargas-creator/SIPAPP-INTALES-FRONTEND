@@ -7,6 +7,7 @@ import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
 import DetalleOCP from "./DetalleOCP";
+import ModalCuadroComparativo from "./ModalCuadroComparativo";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -94,6 +95,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
   const [seleccion, setSeleccion] = useState(() => new Set());
   const [recepcionando, setRecepcionando] = useState(false);
   const [detalleId, setDetalleId] = useState(null);
+  const [cuadroId, setCuadroId] = useState(null);
   const [anulando, setAnulando] = useState(null);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
@@ -311,14 +313,14 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                   <th className={th}>Fecha</th><th className={th}>OCP</th><th className={th}>Proveedor</th><th className={th}>Tipo de artículo</th>
                   <th className={th}>Descripción</th><th className="px-3 py-3 text-right">Cant.</th><th className={th}>Und.</th>
                   <th className="px-3 py-3 text-right">P. unit.</th><th className="px-3 py-3 text-right">Subtotal</th>
-                  <th className={th}>Centro de costo</th><th className={th}>OT</th><th className={th}>SC</th><th className={th}>Estado de pago</th>
+                  <th className={th}>Centro de costo</th><th className={th}>OT</th><th className={th}>SC</th><th className={th}>Estado de pago</th><th className="px-3 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {cargando ? (
-                  <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
+                  <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Cargando…</td></tr>
                 ) : items.length === 0 ? (
-                  <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">Sin ítems para estos filtros</td></tr>
+                  <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">Sin ítems para estos filtros</td></tr>
                 ) : items.map((it) => (
                   <tr key={`${it.ocp._id}-${it._id}`} className={`hover:bg-gray-50 ${it.ocp.anulada ? "opacity-60" : ""}`}>
                     <td className={`${td} text-xs text-gray-500`}>{fecha(it.ocp.fecha)}</td>
@@ -339,6 +341,11 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                       {it.ocp.anulada ? <span className="text-xs text-red-600">Anulada</span>
                         : <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${estadoPago(it.ocp).clase}`}>{estadoPago(it.ocp).label}</span>}
                     </td>
+                    <td className={`${td} text-right whitespace-nowrap`}>
+                      {it.ocp.licitacion?._id && (
+                        <button onClick={() => setCuadroId(it.ocp.licitacion._id)} className="text-purple-600 hover:underline text-xs">Cuadro comparativo</button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -348,6 +355,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
       </div>
 
       {detalleId && <DetalleOCP ocpId={detalleId} onClose={() => setDetalleId(null)} onCambio={cargar} />}
+      {cuadroId && <ModalCuadroComparativo licitacionId={cuadroId} catalogos={catalogos} soloLectura onClose={() => setCuadroId(null)} />}
       {anulando && (
         <PromptAccion titulo={`Anular ${anulando.codigo}`} placeholder="Sus ítems volverán a Por procesar"
           onCancelar={() => setAnulando(null)} onConfirmar={anular} procesando={procesando} textoConfirmar="Anular OC" />

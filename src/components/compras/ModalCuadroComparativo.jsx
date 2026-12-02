@@ -26,7 +26,8 @@ function borradorDesde(lic) {
   };
 }
 
-export default function ModalCuadroComparativo({ licitacionId, catalogos, onClose, onAdjudicado }) {
+// soloLectura (Compras › Por ítem): se consulta sin tomar el bloqueo ni ofrecer acciones.
+export default function ModalCuadroComparativo({ licitacionId, catalogos, onClose, onAdjudicado, soloLectura = false }) {
   const [lic, setLic] = useState(null);
   const [borrador, setBorrador] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +35,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
   const [generarAbierto, setGenerarAbierto] = useState(false);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
-  const bloqueo = useBloqueoEdicion("licitacion", licitacionId, lic?.updatedAt, { autoEditar: lic?.estado === "abierta" });
+  const bloqueo = useBloqueoEdicion("licitacion", soloLectura ? null : licitacionId, lic?.updatedAt, { autoEditar: !soloLectura && lic?.estado === "abierta" });
 
   const aplicar = (l) => { setLic(l); setBorrador(borradorDesde(l)); };
 
@@ -129,7 +130,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
         </div>
 
         <div className="flex-1 overflow-auto p-4">
-          <fieldset disabled={!bloqueo.editando} className="min-w-0">
+          <fieldset disabled={soloLectura || !bloqueo.editando} className="min-w-0">
           <table className="text-sm border-collapse">
             <thead>
               <tr className="align-top">
@@ -151,7 +152,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
                       <a href="#" role="button" onClick={(e) => { e.preventDefault(); exportarSolicitudCotizacionPdf(lic, p); }} className="text-[11px] text-purple-600 hover:underline">PDF</a>
                     </div>
                     <div className="mt-1">
-                      <ArchivosProveedor licitacionId={lic._id} proveedor={p} puedeSubir={bloqueo.editando} puedeBorrar={bloqueo.editando} onCambio={setLic} bloqueo={bloqueo} />
+                      <ArchivosProveedor licitacionId={lic._id} proveedor={p} puedeSubir={!soloLectura && bloqueo.editando} puedeBorrar={!soloLectura && bloqueo.editando} onCambio={setLic} bloqueo={bloqueo} />
                     </div>
                   </th>
                 ))}
@@ -216,7 +217,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
           </fieldset>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
+        {!soloLectura && <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
           <BarraEdicion bloqueo={bloqueo} className="mr-auto" />
           {error && <p className="text-sm text-red-500 mr-auto">{error}</p>}
           {aviso && !error && <p className="text-sm text-green-600 mr-auto">{aviso}</p>}
@@ -230,7 +231,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
             className="text-sm bg-purple-600 text-white px-5 py-2 rounded-lg hover:bg-purple-700 transition disabled:opacity-50 font-medium">
             Generar OC(s)
           </button>
-        </div>
+        </div>}
       </div>
 
       {invitarAbierto && (
