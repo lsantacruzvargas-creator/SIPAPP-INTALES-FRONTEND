@@ -168,7 +168,9 @@ export function generarComprobantePdf(comprobante, { logoUrl } = {}) {
     doc.setFont("helvetica", "normal");
     doc.text(`Código: ${comprobante.detraccion.codigoBien || "-"}  ·  Porcentaje: ${comprobante.detraccion.porcentaje ?? "-"}%`, margin, y);
     y += 5;
-    doc.text(`Monto neto a depositar: ${simbolo} ${Number(comprobante.detraccion.montoNeto || 0).toFixed(2)}`, margin, y);
+    // En dólares va en soles, como en el XML (TC venta del día de emisión, sin decimales).
+    const enSoles = moneda !== "PEN" && comprobante.detraccion.montoPen > 0;
+    doc.text(`Monto neto a depositar: ${enSoles ? "S/" : simbolo} ${Number(enSoles ? comprobante.detraccion.montoPen : comprobante.detraccion.montoNeto || 0).toFixed(2)}`, margin, y);
     y += 5;
     doc.text(`Cuenta Banco de la Nación: ${comprobante.detraccion.cuentaBancaria || "-"}`, margin, y);
   }

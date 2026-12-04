@@ -223,7 +223,8 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
     [
       ["Tipo de operación", "01"],
       ["Bien o Servicio", det.codigoBien ? `${det.codigoBien} ${bienDet?.descripcion || ""}` : ""],
-      [det.porcentaje ? `Detracción (${det.porcentaje}%)` : "Detracción", `${simbolo} ${miles(montoDet)}`],
+      // En dólares va en soles, como en el XML (TC venta del día de emisión, sin decimales).
+      [det.porcentaje ? `Detracción (${det.porcentaje}%)` : "Detracción", moneda !== "PEN" && det.montoPen > 0 ? `S/ ${miles(det.montoPen)}` : `${simbolo} ${miles(montoDet)}`],
       ["Cta. Cte. Banco de la Nación", normalizarCuentaDetraccion(det.cuentaBancaria)],
     ].forEach(([etq, valor], i) => {
       celda(M, yDet + i * H, etqW, H, etq, { fill: GRIS, bold: true });
