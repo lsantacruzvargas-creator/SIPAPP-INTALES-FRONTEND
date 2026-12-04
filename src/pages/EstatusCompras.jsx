@@ -105,6 +105,7 @@ export default function EstatusCompras() {
       "Requerimiento": f.rq,
       "OT": f.ot,
       "Empresa": f.empresa,
+      "Descripción OT": f.otTitulo,
       "Descripción": f.descripcion,
       "Cantidad": f.cantidad,
       "Unidad": f.unidad,
@@ -174,12 +175,13 @@ export default function EstatusCompras() {
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <TablaScroll className="overflow-x-auto">
-          <table className="w-full text-sm" style={{ minWidth: "900px" }}>
+          <table className="w-full text-sm" style={{ minWidth: "1100px" }}>
             <thead className="bg-gray-50 text-xs uppercase tracking-wide border-b-2 border-gray-200">
               <tr>
                 <th className={`${TH} text-left w-px`}>RQ</th>
                 <th className={`${TH} text-left w-px`}>OT</th>
                 <th className={`${TH} text-left`}>Empresa</th>
+                <th className={`${TH} text-left min-w-[200px]`}>Descripción OT</th>
                 <th className={`${TH} text-left min-w-[280px]`}>Descripción</th>
                 <th className={`${TH} text-right w-px`}>Cantidad</th>
                 <th className={`${TH} text-center w-px whitespace-nowrap`}>Fecha solicitada</th>
@@ -191,8 +193,9 @@ export default function EstatusCompras() {
               {filtradas.map((f) => (
                 <tr key={f.id} className="hover:bg-gray-50">
                   <td className={`${TD} font-mono text-xs whitespace-nowrap text-gray-600`}>{f.rq}</td>
-                  <td className={`${TD} whitespace-nowrap font-medium text-gray-800`} title={f.otTitulo}>{f.ot}</td>
+                  <td className={`${TD} whitespace-nowrap font-medium text-gray-800`}>{f.ot}</td>
                   <td className={`${TD} text-gray-600`}>{f.empresa || "—"}</td>
+                  <td className={`${TD} text-gray-600`}>{f.otTitulo || "—"}</td>
                   <td className={`${TD} text-gray-800`}>{f.descripcion}</td>
                   <td className={`${TD} text-right whitespace-nowrap`}>{f.cantidad} <span className="text-gray-400 text-xs">{f.unidad}</span></td>
                   <td className={`${TD} text-center whitespace-nowrap text-gray-600`}>{formatearFecha(f.fecha)}</td>
@@ -205,7 +208,7 @@ export default function EstatusCompras() {
               ))}
               {filtradas.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-10 text-center text-gray-400">
+                  <td colSpan={9} className="px-3 py-10 text-center text-gray-400">
                     {cargando ? "Cargando…" : hayFiltros ? "Ningún ítem coincide con los filtros." : "No hay requerimientos."}
                   </td>
                 </tr>
