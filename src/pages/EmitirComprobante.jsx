@@ -25,6 +25,8 @@ import {
   parsearGuiaRemision,
   formatearGuiaRemision,
   MSG_OC_SIN_IGV,
+  mayusculasAlEscribir,
+  mayusculasAlComponer,
 } from "../utils/catalogosSunat";
 
 const RECEPTOR_VACIO = { schemeID: "6", numDoc: "", nombre: "" };
@@ -634,7 +636,7 @@ export default function EmitirComprobante() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="p-6 max-w-7xl mx-auto" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-semibold text-gray-800">Emitir Comprobante</h2>
         {resultado?.ok && <span className="font-mono text-sm text-gray-400">{resultado.serie}</span>}

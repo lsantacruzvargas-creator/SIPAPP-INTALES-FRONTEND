@@ -18,6 +18,8 @@ import {
   ubigeoValido,
   normalizarPlaca,
   placaValida,
+  mayusculasAlEscribir,
+  mayusculasAlComponer,
 } from "../utils/catalogosSunat";
 
 const PARTE_VACIA         = { schemeID: "6", numDoc: "", nombre: "" };
@@ -523,7 +525,7 @@ export default function EmitirGuia() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="p-6 max-w-7xl mx-auto" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-semibold text-gray-800">Emitir Guía de Remisión</h2>
         {resultado?.ok && <span className="font-mono text-sm text-gray-400">{resultado.nombre}</span>}

@@ -218,6 +218,33 @@ export function ubigeoValido(ubigeo) {
   return /^\d{6}$/.test((ubigeo || "").trim());
 }
 
+// Intales registra sus CPE y GRE en mayúsculas. Va en onChangeCapture del contenedor del formulario: corre antes
+// del onChange de cada campo, así todos los setState reciben ya el texto en mayúsculas sin tocar campo por campo.
+// Durante una composición (tilde con tecla muerta) no se toca el valor para no romperla; al cerrarla,
+// onCompositionEndCapture la pasa a mayúsculas y redispara el input para que React actualice su estado.
+const esCampoDeTexto = (el) => el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && (el.type === "text" || el.type === "search"));
+
+export function mayusculasAlEscribir(e) {
+  const el = e.target;
+  if (!esCampoDeTexto(el) || e.nativeEvent?.isComposing) return;
+  const mayus = el.value.toUpperCase();
+  if (mayus === el.value) return;
+  const { selectionStart, selectionEnd } = el;
+  el.value = mayus;
+  el.setSelectionRange(selectionStart, selectionEnd);
+}
+
+export function mayusculasAlComponer(e) {
+  const el = e.target;
+  if (!esCampoDeTexto(el) || el.value === el.value.toUpperCase()) return;
+  const { selectionStart, selectionEnd } = el;
+  // El setter del prototipo esquiva el rastreador de valor de React; si no, React no detecta el cambio y no llama a onChange.
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set;
+  setter.call(el, el.value.toUpperCase());
+  el.setSelectionRange(selectionStart, selectionEnd);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 // Placa de vehículo para GRE: SUNAT valida el nodo cac:TransportEquipment/cbc:ID
 // como alfanumérico sin separadores (errorCode 2567 confirmado en producción con
 // una guía rechazada por enviar solo "-" como placa) — se normaliza quitando
