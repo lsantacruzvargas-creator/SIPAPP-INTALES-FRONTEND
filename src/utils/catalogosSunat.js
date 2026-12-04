@@ -50,6 +50,20 @@ export const TIPO_DOC_RECEPTOR = [
   { valor: "-", label: "Clientes varios (boletas hasta S/ 700)" },
 ];
 
+// Factura de exportación (catálogo 51), las mismas que acepta el backend (utils/exportacionCpe.js).
+export const OPERACIONES_EXPORTACION = [
+  { valor: "0200", label: "Exportación de bienes", tipoItem: "bien" },
+  { valor: "0201", label: "Exportación de servicios – prestados íntegramente en el país", tipoItem: "servicio" },
+  { valor: "0208", label: "Exportación de servicios – prestados parcialmente en el extranjero", tipoItem: "servicio" },
+];
+// Cliente no domiciliado (sin RUC), catálogo 06 — como en el SEE-SOL de SUNAT.
+export const TIPO_DOC_NO_DOMICILIADO = [
+  { valor: "0", label: "0 — Doc. tributario no domiciliado sin RUC" },
+  { valor: "B", label: "B — Doc. identidad país de residencia (no domiciliado)" },
+  { valor: "7", label: "7 — Pasaporte" },
+];
+export const docExtranjeroValido = (numDoc) => /^[A-Za-z0-9-]{1,15}$/.test((numDoc || "").trim());
+
 export const ESTADO_COMPROBANTE = [
   { valor: "PENDIENTE", label: "Pendiente", cls: "bg-gray-100 text-gray-500" },
   { valor: "EN_PROCESO", label: "En proceso", cls: "bg-amber-50 text-amber-700" },
@@ -354,5 +368,5 @@ export function totalesComprobante(lineas, otrosCargos = 0, montoRedondeo = 0) {
 // OC de una cotización no afecta a IGV (trabajo en el extranjero): su factura es de exportación (tipo de operación
 // 0200, afectación 40) y todavía no se emite desde la app — ver EmitirComprobante.jsx y ModalCrearFactura.jsx.
 export const MSG_OC_SIN_IGV =
-  "Esta OC es de una cotización sin IGV (trabajo en el extranjero). Su factura es de exportación y todavía no se " +
-  "puede emitir desde aquí: emitirla gravada (IGV 18 %) sería incorrecto.";
+  "Esta OC es de una cotización sin IGV (venta al exterior): su factura es de exportación. Emítela desde «Emitir " +
+  "comprobante» (Crear factura de la OC) con la opción Exportación.";

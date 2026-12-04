@@ -116,7 +116,11 @@ export default function Empresas() {
                   <td className="px-4 py-3 font-mono text-gray-400 text-xs">{e.codigo}</td>
                   <td className="px-4 py-3 font-medium">{e.alias}</td>
                   <td className="px-4 py-3">{e.razonSocial}</td>
-                  <td className="px-4 py-3">{e.ruc}</td>
+                  <td className="px-4 py-3">
+                    {e.ruc || (e.docExtranjero?.numero && (
+                      <span>{e.docExtranjero.numero} <span className="text-xs text-sky-700">({e.docExtranjero.pais || "exterior"})</span></span>
+                    ))}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${TIPO_BADGE[e.tipo || "cliente"]}`}>
                       {TIPO_LABEL[e.tipo || "cliente"]}

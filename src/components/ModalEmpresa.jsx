@@ -4,8 +4,11 @@ import SelectorTipoArticulo from "./SelectorTipoArticulo";
 import useBloqueoEdicion from "../hooks/useBloqueoEdicion";
 import BarraEdicion from "./BarraEdicion";
 import { avisoDeRespuesta } from "../utils/bloqueo";
+import { TIPO_DOC_NO_DOMICILIADO, docExtranjeroValido } from "../utils/catalogosSunat";
 
-const FORM_VACIO = { razonSocial: "", ruc: "", direccion: "", alias: "", tipo: "cliente", tipoArticulos: [], requiereHes: false, requiereActaConformidad: false, plantas: [] };
+const DOC_EXTRANJERO_VACIO = { tipo: "B", numero: "", pais: "" };
+const FORM_VACIO = { razonSocial: "", ruc: "", direccion: "", alias: "", tipo: "cliente", tipoArticulos: [], requiereHes: false, requiereActaConformidad: false, plantas: [],
+  extranjero: false, docExtranjero: DOC_EXTRANJERO_VACIO };
 const PLANTA_VACIA = { nombre: "", ubigeo: "", direccion: "", contactoNombre: "", contactoTelefono: "", contactoCorreo: "" };
 
 const formDesde = (empresa) => (!empresa ? FORM_VACIO : {
@@ -19,6 +22,9 @@ const formDesde = (empresa) => (!empresa ? FORM_VACIO : {
   requiereHes: empresa.requiereHes || false,
   requiereActaConformidad: empresa.requiereActaConformidad || false,
   plantas: empresa.plantas || [],
+  // Cliente del exterior: sin RUC, se le factura con su documento de no domiciliado (factura de exportación).
+  extranjero: !!empresa.docExtranjero?.numero,
+  docExtranjero: { ...DOC_EXTRANJERO_VACIO, ...(empresa.docExtranjero || {}) },
 });
 
 export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada }) {
@@ -173,11 +179,19 @@ export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada
       // error falso de "no se pudo obtener la razón social" y el reintento
       // manual del usuario.
       if (consultaRucRef.current) await consultaRucRef.current;
-      if (!form.razonSocial.trim()) {
+      if (form.extranjero) {
+        if (!form.razonSocial.trim()) return setError("Escribe la razón social del cliente del exterior.");
+        if (!docExtranjeroValido(form.docExtranjero.numero)) {
+          return setError("El documento del cliente del exterior admite letras, números y guiones (hasta 15).");
+        }
+      } else if (!form.razonSocial.trim()) {
         setError("No se pudo obtener la razón social para este RUC. Verifica que el RUC sea correcto.");
         return;
       }
-      const body = JSON.stringify(form);
+      const { extranjero, ...resto } = form;
+      const body = JSON.stringify(extranjero
+        ? { ...resto, ruc: "", docExtranjero: { ...resto.docExtranjero, numero: resto.docExtranjero.numero.trim() } }
+        : { ...resto, docExtranjero: undefined });
       const res = empresa
         ? await bloqueo.fetch(`/empresas/${empresa._id}`, { method: "PUT", body })
         : await fetchAuth("/empresas", { method: "POST", body });
@@ -209,10 +223,15 @@ export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada
 
         <form onSubmit={guardar} className="grid grid-cols-2 gap-4">
           <fieldset disabled={soloLectura} className="col-span-2 grid grid-cols-2 gap-4 min-w-0">
+          <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={form.extranjero}
+              onChange={(e) => setForm({ ...form, extranjero: e.target.checked })} className="w-4 h-4" />
+            Cliente del exterior (no domiciliado, sin RUC) — se le emite factura de exportación
+          </label>
           <div className="col-span-2" >
             <label className="block text-xs font-medium text-gray-600 mb-1">Razón social</label>
             <input
-              disabled
+              disabled={!form.extranjero}
               name="razonSocial"
               value={form.razonSocial}
               onChange={handleChange}
@@ -220,6 +239,30 @@ export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:bg-gray-100 disabled:text-gray-500"
             />
           </div>
+          {form.extranjero ? (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Tipo de documento</label>
+                <select value={form.docExtranjero.tipo}
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, tipo: e.target.value } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                  {TIPO_DOC_NO_DOMICILIADO.map((t) => <option key={t.valor} value={t.valor}>{t.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">N° de documento (identificación tributaria de su país)</label>
+                <input value={form.docExtranjero.numero} maxLength={15} placeholder="Ej. 0993379186001"
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, numero: e.target.value.toUpperCase() } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">País</label>
+                <input value={form.docExtranjero.pais} maxLength={60} placeholder="Ej. Ecuador"
+                  onChange={(e) => setForm({ ...form, docExtranjero: { ...form.docExtranjero, pais: e.target.value } })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400" />
+              </div>
+            </>
+          ) : (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">
               RUC{buscandoRuc && <span className="text-gray-400 font-normal"> — Consultando…</span>}
@@ -234,6 +277,7 @@ export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
             />
           </div>
+          )}
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">Alias</label>
             <input
@@ -246,7 +290,7 @@ export default function ModalEmpresa({ empresa, tipoInicial, onClose, onGuardada
           <div className="col-span-2">
             <label className="block text-xs font-medium text-gray-600 mb-1">Dirección</label>
             <input
-              disabled
+              disabled={!form.extranjero}
               name="direccion"
               value={form.direccion}
               onChange={handleChange}

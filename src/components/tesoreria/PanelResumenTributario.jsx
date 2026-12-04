@@ -55,6 +55,7 @@ export default function PanelResumenTributario() {
   const exportar = () => exportarLibro(`resumen-tributario-${mes}.xlsx`, [
     { hoja: "Resumen", filas: [
       { CONCEPTO: "Ventas – base imponible", "MONTO S/": t.ventas.base },
+      { CONCEPTO: "Exportaciones facturadas", "MONTO S/": t.ventas.exportacion || 0 },
       { CONCEPTO: "IGV – débito fiscal", "MONTO S/": t.igv.debito },
       { CONCEPTO: "IGV – crédito fiscal", "MONTO S/": t.igv.credito },
       { CONCEPTO: "Retenciones de IGV sufridas", "MONTO S/": t.igv.retenciones },
@@ -88,7 +89,8 @@ export default function PanelResumenTributario() {
           <Tarjeta titulo="Con crédito fiscal" filas={[["Base imponible", t.conCredito.base], ["IGV", t.conCredito.igv], ["Total", t.conCredito.total]]} />
           <Tarjeta titulo="Sin crédito fiscal" filas={[["Total", t.sinCredito.total]]} />
           <Tarjeta titulo="Retención 4ta (por mes de pago)" filas={[["Retenido en el mes", t.retencion4ta.retenido], ["Pagado a SUNAT en el mes", t.retencion4ta.pagado], ["Pendiente hoy", t.retencion4ta.pendiente]]} />
-          <Tarjeta titulo="Ventas (débito fiscal)" filas={[["Base imponible", t.ventas.base], ["IGV", t.ventas.igv], ["Total", t.ventas.total]]} />
+          <Tarjeta titulo="Ventas (débito fiscal)" filas={[["Base imponible", t.ventas.base], ["IGV", t.ventas.igv],
+            ...(t.ventas.exportacion ? [["Exportaciones (sin IGV)", t.ventas.exportacion]] : []), ["Total", t.ventas.total]]} />
           <Tarjeta titulo="IGV del mes" filas={[["Débito fiscal", t.igv.debito], ["Crédito fiscal", -t.igv.credito], ["Retenciones sufridas", -t.igv.retenciones],
             [t.igv.resultado >= 0 ? "IGV por pagar" : "Saldo a favor", Math.abs(t.igv.resultado)]]} />
           <Tarjeta titulo="Pago a cuenta de renta" filas={[["Ventas netas", t.renta.base], ["Coeficiente", `${(t.renta.coeficiente * 100).toFixed(2)} %`], ["A pagar", t.renta.monto]]} />
@@ -150,7 +152,10 @@ export default function PanelResumenTributario() {
               {ventas.map((v) => (
                 <tr key={v._id} className={v.totalSoles < 0 ? "text-red-700" : ""}>
                   <td className="px-3 py-2">{formatearFecha(v.fechaEmision)}</td>
-                  <td className="px-3 py-2">{TIPOS_VENTA[v.tipoDoc] || v.tipoDoc} {v.serie}-{v.correlativo}</td>
+                  <td className="px-3 py-2">
+                    {TIPOS_VENTA[v.tipoDoc] || v.tipoDoc} {v.serie}-{v.correlativo}
+                    {v.exportacion && <span className="block text-[11px] text-sky-700">Exportación</span>}
+                  </td>
                   <td className="px-3 py-2">{v.clienteRazonSocial}<span className="block text-[11px] text-gray-400">{v.clienteRuc}</span></td>
                   <td className="px-3 py-2">{v.moneda}</td>
                   <td className="px-3 py-2 tabular-nums">{v.moneda === "USD" ? Number(v.tipoCambio).toFixed(3) : "—"}</td>

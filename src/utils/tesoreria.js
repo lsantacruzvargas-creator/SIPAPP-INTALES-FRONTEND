@@ -322,6 +322,7 @@ export const filasExcelVentas = (ventas) => ventas.map((v) => ({
   FECHA: fechaIsoTexto(String(v.fechaEmision).slice(0, 10)),
   TIPO: TIPOS_VENTA[v.tipoDoc] || v.tipoDoc, COMPROBANTE: `${v.serie}-${v.correlativo}`, RUC: v.clienteRuc, "RAZÓN SOCIAL": v.clienteRazonSocial,
   MONEDA: v.moneda, TC: v.tipoCambio, BASE: v.base, IGV: v.igv, TOTAL: v.total, "BASE S/": v.baseSoles, "IGV S/": v.igvSoles, "TOTAL S/": v.totalSoles,
+  "EXPORTACIÓN": v.exportacion ? "Sí" : "",
 }));
 
 // Subtotales de Por cobrar por moneda: total, neto y saldo neto en la moneda de cada factura;

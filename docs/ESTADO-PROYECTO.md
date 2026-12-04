@@ -942,3 +942,24 @@ Revisión de las 10 heurísticas de Nielsen en todo el frontend; corregidos los 
 - Pendientes / por confirmar: que el contador confirme la cuenta (469 o una divisionaria, o 1413 si se le entrega
   dinero antes); en US$ la devolución va al TC del día sin diferencia de cambio contra el TC de la factura; el medio de
   pago no se edita después de generar la OC; el egreso de devolución pagado con caja chica entra a su rendición.
+
+## Hecho (2026-12-04) — factura de exportación (cliente del exterior)
+
+Contrastada con E001-3499/3500 (emitidas en el SEE-SOL de SUNAT, XML en la raíz del proyecto) y el flujo del SEE-SOL.
+- **Empresas:** opción «Cliente del exterior» — sin RUC, con `docExtranjero { tipo (0 / B / 7), numero, pais }`; razón
+  social y dirección se escriben a mano. El número es único entre empresas.
+- **Emitir comprobante (solo factura):** casilla «Exportación» con tipo de operación del catálogo 51 (`0200` bienes,
+  `0201` / `0208` servicios), cliente no domiciliado (selector de los registrados en Empresas), ítems con afectación
+  `40` fija, sin detracción ni retención, contado o crédito (cuotas opcionales: el SEE-SOL las omite), nota libre para
+  Incoterm / dirección / país (va como `cbc:Note` sin prefijo) y descripción del cargo (flete, embalaje) para el PDF.
+  Una OC sin IGV se emite siempre como exportación (antes se bloqueaba); una OC gravada, nunca. El servidor rechaza la
+  afectación 40 fuera de una exportación (SUNAT la rechazaría quemando el correlativo).
+- **XML:** `InvoiceTypeCode listID` = tipo de operación; el cargo de cabecera se suma al `TaxableAmount` del tributo
+  `9995 EXP` (como en E001-3499: 6305 + 350 = 6655).
+- **Factura interna:** sin IGV ni impuesto; por el total del comprobante (con el cargo); registra al cliente del exterior
+  en Empresas con su documento si no existía.
+- **PDF:** documento del cliente según su tipo, tipo de operación, nota, «O.P EXPORTACIÓN» y «OTROS CARGOS» con su descripción.
+- **Resumen tributario:** la exportación va en «Exportaciones facturadas» (PDT 621), no en la base gravada; suma a la base
+  del pago a cuenta de renta. El RVIE ya la concilia por total e IGV (0).
+- **Asiento:** cuenta «Ventas al exterior» configurable (vacía = la de ventas por defecto) — **[Confirmar con el contador]**.
+- **Pendiente:** probar en SUNAT demo una exportación 0200 con un ítem y un cargo antes de usarla en producción.

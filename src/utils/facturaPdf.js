@@ -3,7 +3,10 @@ import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
 import { BANCOS, DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
-import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion } from "./catalogosSunat";
+import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion, OPERACIONES_EXPORTACION } from "./catalogosSunat";
+
+// Etiqueta del documento del cliente; el de exportación es de un no domiciliado (catálogo 06: 0, B o 7).
+const ETIQUETA_DOC = { "6": "RUC:", "1": "DNI:", "4": "Carné ext.:", "7": "Pasaporte:", "0": "Doc. no dom.:", "B": "Doc. no dom.:" };
 
 // Formato copiado del facturaPdf.js de SIPAPP-HUAQUIAN, con el logo y las
 // cuentas de Intales (las mismas de la cotización), marca de agua de Intales y
@@ -88,7 +91,11 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
     : (factura.numeroGuiaRemision || "");
   // La dirección solo se imprime si la empresa de la BD es la misma a la que
   // se le emitió el comprobante.
-  const mismaEmpresa = !empresa?.ruc || empresa.ruc === c.receptor?.numDoc;
+  const docEmpresa = empresa?.ruc || empresa?.docExtranjero?.numero;
+  const mismaEmpresa = !docEmpresa || docEmpresa === c.receptor?.numDoc;
+  const exportacion = c.exportacion?.tipoOperacion
+    ? OPERACIONES_EXPORTACION.find((o) => o.valor === c.exportacion.tipoOperacion)
+    : null;
 
   // ─── Logo + razón social + placa RUC / FACTURA ELECTRÓNICA / número ───
   let y = 12;
@@ -126,9 +133,13 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   const filas = [
     [["Fecha de Emisión:", c.fechaEmision ? formatearFecha(c.fechaEmision) : ""], ["Forma de pago:", c.formaPago === "Credito" ? "Crédito" : "Contado"]],
     [["Señor(es):", c.receptor?.nombre || empresa?.razonSocial], ["Orden de compra:", c.numeroOrdenCompra || factura.numeroOrdenCompra]],
-    [["RUC:", c.receptor?.numDoc || empresa?.ruc], ["Guía de remisión:", guia]],
+    [[ETIQUETA_DOC[c.receptor?.schemeID] || "Documento:", c.receptor?.numDoc || empresa?.ruc], ["Guía de remisión:", guia]],
     [["Moneda:", MONEDA[moneda] || moneda], ["Fecha de vencim.:", c.fechaVencimiento ? formatearFecha(c.fechaVencimiento) : ""]],
-    [["Dirección Fiscal:", mismaEmpresa ? empresa?.direccion : ""]],
+    [["Dirección Fiscal:", mismaEmpresa ? [empresa?.direccion, empresa?.docExtranjero?.pais].filter(Boolean).join(" - ") : ""]],
+    ...(exportacion ? [
+      [["Operación:", `${exportacion.label} (${exportacion.valor})`]],
+      ...(c.exportacion.nota ? [[["Nota:", c.exportacion.nota]]] : []),
+    ] : []),
     [["Observación:", c.observaciones]],
   ];
   doc.setFontSize(8);
@@ -192,13 +203,17 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   // ─── SON: monto en letras + totales ───
   // O.P GRAVADAS/EXONERADA van antes de descuento; SUB TOTAL es la base ya descontada.
   const totW = 54, totEtqW = 32, totX = R - totW;
+  // Exportación y otros cargos solo cuando hay: el cargo (flete, embalaje) va como monto aparte, como en el SEE-SOL.
+  const otrosCargos = Number(c.totales?.otrosCargos) || 0;
   const filasTotales = [
     ["O.P GRAVADAS", sumaBruto("10")],
+    ...(exportacion || sumaBruto("40") ? [["O.P EXPORTACIÓN", sumaBruto("40")]] : []),
     ["O.P GRATUITAS", 0],
     ["O.P EXONERADA", sumaBruto("20")],
     ["TOTAL DESCUENTO", c.totales?.totalDescuentos],
     ["SUB TOTAL", c.totales?.baseImponible],
     ["IGV", c.totales?.totalIGV],
+    ...(otrosCargos ? [["OTROS CARGOS", otrosCargos]] : []),
     ["IMPORTE TOTAL", total],
   ];
   asegurarEspacio(filasTotales.length * H);
@@ -208,6 +223,10 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   const sonH = Math.max(H, sonLineas.length * 3.3 + 1.5);
   doc.rect(M, y, sonW, sonH);
   doc.text(sonLineas, M + 1.5, y + 3.3);
+  if (otrosCargos && c.otrosCargosDescripcion) {
+    doc.setFont("helvetica", "normal");
+    doc.text(doc.splitTextToSize(`Otros cargos: ${c.otrosCargosDescripcion}`, sonW - 3), M + 1.5, y + sonH + 4);
+  }
   filasTotales.forEach(([etq, valor], i) => {
     celda(totX, y + i * H, totEtqW, H, etq, { fill: GRIS });
     celda(totX + totEtqW, y + i * H, totW - totEtqW, H, n2(valor), { align: "right" });

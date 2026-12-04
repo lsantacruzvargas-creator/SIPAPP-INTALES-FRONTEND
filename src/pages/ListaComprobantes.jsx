@@ -173,7 +173,7 @@ export default function ListaComprobantes() {
       const empresas = await fetchAuth("/empresas").then((r) => (r.ok ? r.json() : []));
       await generarFacturaPdf({
         comprobante: seleccionado,
-        empresa: empresas.find((e) => e.ruc === seleccionado.receptor?.numDoc),
+        empresa: empresas.find((e) => (e.ruc || e.docExtranjero?.numero) === seleccionado.receptor?.numDoc),
       });
     } catch {
       setErrorDescarga("No se pudo generar el PDF.");

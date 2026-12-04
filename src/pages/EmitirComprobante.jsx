@@ -25,6 +25,9 @@ import {
   parsearGuiaRemision,
   formatearGuiaRemision,
   MSG_OC_SIN_IGV,
+  OPERACIONES_EXPORTACION,
+  TIPO_DOC_NO_DOMICILIADO,
+  docExtranjeroValido,
   mayusculasAlEscribir,
   mayusculasAlComponer,
 } from "../utils/catalogosSunat";
@@ -104,8 +107,28 @@ export default function EmitirComprobante() {
   const [partidasOC, setPartidasOC] = useState([]);
   const [montosFijos, setMontosFijos] = useState(false);
   const [facturaInterna, setFacturaInterna] = useState(null);
+  // Factura de exportación (catálogo 51 0200/0201/0208), como en el SEE-SOL de SUNAT: cliente no domiciliado, ítems con
+  // afectación 40, sin IGV, detracción ni retención; al crédito las cuotas son opcionales.
+  const [exportacion, setExportacion] = useState(false);
+  const [tipoExportacion, setTipoExportacion] = useState("0200");
+  const [notaExportacion, setNotaExportacion] = useState("");
+  const [otrosCargosDescripcion, setOtrosCargosDescripcion] = useState("");
+  const [clientesExterior, setClientesExterior] = useState([]);
 
   const esNota = tipoDoc === "07" || tipoDoc === "08";
+  const esNoDomiciliado = (schemeID) => TIPO_DOC_NO_DOMICILIADO.some((t) => t.valor === schemeID);
+  const aAfectacion = (lista, afectacion) => lista.map((i) => ({
+    ...i, afectacion, precioUnitario: precioUnitarioDesdeValor(i.valorUnitario, afectacion),
+  }));
+  const notaDeCliente = (e) => [e?.direccion, e?.docExtranjero?.pais?.toUpperCase()].filter(Boolean).join(" - ");
+
+  useEffect(() => {
+    if (!exportacion || clientesExterior.length) return;
+    fetchAuth("/empresas?tipo=cliente")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setClientesExterior((Array.isArray(d) ? d : []).filter((e) => e.docExtranjero?.numero)))
+      .catch(() => {});
+  }, [exportacion, clientesExterior.length]);
 
   // El banner está arriba y «Emitir» al pie de un formulario largo: sin esto el error queda fuera de la vista.
   useEffect(() => {
@@ -139,10 +162,17 @@ export default function EmitirComprobante() {
     setTipoDoc("01");
     setSerie(SERIE_POR_TIPO["01"]);
     const emp = oc.empresa;
-    if (emp) setReceptor({ schemeID: "6", numDoc: emp.ruc || "", nombre: emp.razonSocial || "" });
+    // OC de una cotización sin IGV: venta al exterior, se factura como exportación a su cliente no domiciliado.
+    const exterior = oc.afectoIgv === false;
+    setExportacion(exterior);
+    if (exterior) {
+      setReceptor({ schemeID: emp?.docExtranjero?.tipo || "B", numDoc: emp?.docExtranjero?.numero || "", nombre: emp?.razonSocial || "" });
+      setTipoExportacion(p.tipoBienServicio === "servicio" ? "0201" : "0200");
+      setNotaExportacion(notaDeCliente(emp));
+    } else if (emp) setReceptor({ schemeID: "6", numDoc: emp.ruc || "", nombre: emp.razonSocial || "" });
     setTipoBienServicio(p.tipoBienServicio);
     setMoneda(p.moneda);
-    setItems(p.items);
+    setItems(exterior ? aAfectacion(p.items, "40") : p.items);
     setPartidasOC(p.partidasOC);
     setMontosFijos(p.montosFijos);
     setNumeroOrdenCompra(p.numeroOrdenCompra);
@@ -195,10 +225,33 @@ export default function EmitirComprobante() {
     aplicarComprobanteReferencia(data.data);
   };
 
+  const activarExportacion = (on) => {
+    setExportacion(on);
+    setItems((prev) => aAfectacion(prev, on ? "40" : "10"));
+    if (on) {
+      setDetraccionAplica(false);
+      setRetencionAplica(false);
+      setTipoExportacion(tipoBienServicio === "servicio" ? "0201" : "0200");
+      setReceptor((r) => (esNoDomiciliado(r.schemeID) ? r : { schemeID: "B", numDoc: "", nombre: "" }));
+      // Al crédito las cuotas son opcionales: una fila vacía no se manda.
+      setCuotas((cs) => cs.filter((c) => c.monto || c.fechaVencimiento));
+    } else {
+      setReceptor((r) => (r.schemeID === "6" ? r : RECEPTOR_VACIO));
+    }
+  };
+
+  const elegirClienteExterior = (id) => {
+    const e = clientesExterior.find((x) => x._id === id);
+    if (!e) return;
+    setReceptor({ schemeID: e.docExtranjero.tipo || "B", numDoc: e.docExtranjero.numero, nombre: e.razonSocial });
+    if (!notaExportacion.trim()) setNotaExportacion(notaDeCliente(e));
+  };
+
   const cambiarTipoDoc = (t) => {
     setTipoDoc(t);
     setSerie(SERIE_POR_TIPO[t]);
-    if (t === "01") setReceptor((r) => ({ ...r, schemeID: "6" }));
+    if (t !== "01" && exportacion) activarExportacion(false);
+    if (t === "01" && !exportacion) setReceptor((r) => ({ ...r, schemeID: "6" }));
     else setRetencionAplica(false);
     if (t !== "07" && t !== "08") {
       setReferencia(REFERENCIA_VACIA);
@@ -242,6 +295,7 @@ export default function EmitirComprobante() {
 
   const cambiarTipoBienServicio = (valor) => {
     setTipoBienServicio(valor);
+    if (exportacion) setTipoExportacion((t) => (valor === "bien" ? "0200" : t === "0200" ? "0201" : t));
     setItems(items.map((i) => ({
       ...i,
       unidad: valor === "servicio" ? "ZZ" : (i.unidad === "ZZ" ? "NIU" : i.unidad),
@@ -250,13 +304,13 @@ export default function EmitirComprobante() {
 
   const agregarItem = () => setItems([
     ...items,
-    { ...itemVacioComprobante(), unidad: tipoBienServicio === "servicio" ? "ZZ" : "NIU" },
+    { ...itemVacioComprobante(), unidad: tipoBienServicio === "servicio" ? "ZZ" : "NIU", ...(exportacion ? { afectacion: "40" } : {}) },
   ]);
   const eliminarItem = (key) => setItems(items.filter((i) => i._key !== key));
 
   const cambiarFormaPago = (v) => {
     setFormaPago(v);
-    if (v === "Credito" && cuotas.length === 0) {
+    if (v === "Credito" && cuotas.length === 0 && !exportacion) {
       setCuotas([{ _key: Date.now(), monto: "", fechaVencimiento: "" }]);
     }
   };
@@ -399,15 +453,22 @@ export default function EmitirComprobante() {
       return "La guía de remisión relacionada debe tener el formato SERIE-NÚMERO (ej. T001-00001234).";
     }
     if (!receptor.numDoc.trim() || !receptor.nombre.trim()) return "Los datos del receptor son requeridos.";
-    if (tipoDoc === "01" && receptor.schemeID !== "6") return "La factura requiere un receptor con RUC.";
-    if (!documentoValido(receptor.schemeID, receptor.numDoc)) {
+    if (exportacion) {
+      if (!esNoDomiciliado(receptor.schemeID)) return "En una factura de exportación el cliente se identifica con un documento de no domiciliado.";
+      if (!docExtranjeroValido(receptor.numDoc)) return "El documento del cliente del exterior admite letras, números y guiones (hasta 15).";
+    } else if (tipoDoc === "01" && receptor.schemeID !== "6") return "La factura requiere un receptor con RUC.";
+    if (!exportacion && !documentoValido(receptor.schemeID, receptor.numDoc)) {
       return receptor.schemeID === "6"
         ? "El RUC del receptor debe tener 11 dígitos."
         : receptor.schemeID === "1"
         ? "El DNI del receptor debe tener 8 dígitos."
         : "El documento del receptor no es válido.";
     }
-    if (!esNota && formaPago === "Credito") {
+    if (!esNota && !exportacion && items.some((i) => i.afectacion === "40")) {
+      return "La afectación 40 (Exportación) solo va en una factura de exportación: marca «Exportación».";
+    }
+    // Exportación al crédito: las cuotas son opcionales (SEE-SOL las omite); si se ponen, deben cuadrar.
+    if (!esNota && formaPago === "Credito" && (!exportacion || cuotas.length > 0)) {
       if (cuotas.length === 0) return "Agrega al menos una cuota de pago para el crédito.";
       for (const c of cuotas) {
         if (!c.monto || Number(c.monto) <= 0) return "Cada cuota debe tener un monto mayor a 0.";
@@ -461,7 +522,7 @@ export default function EmitirComprobante() {
     // Una OC de una cotización no afecta a IGV (trabajo en el extranjero) necesita una factura de exportación
     // (tipo de operación 0200, afectación 40), que todavía no se emite desde acá: con afectación 10 saldría un
     // comprobante gravado incorrecto, y con 40 sobre la operación 0101 SUNAT lo rechazaría quemando el correlativo.
-    if (ocOrigen?.afectoIgv === false) return setError(MSG_OC_SIN_IGV);
+    if (ocOrigen?.afectoIgv === false && !exportacion) return setError(MSG_OC_SIN_IGV);
     setCargando(true);
     setError("");
     try {
@@ -519,6 +580,8 @@ export default function EmitirComprobante() {
           montoRedondeo: montoRedondeoNum,
           observaciones: observaciones.trim(),
           informacionRelacionada: informacionRelacionada.trim(),
+          otrosCargosDescripcion: otrosCargosDescripcion.trim(),
+          ...(exportacion ? { exportacion: { tipoOperacion: tipoExportacion, nota: notaExportacion.trim() } } : {}),
           numeroOrdenCompra: numeroOrdenCompra.trim(),
           ...(parsearGuiaRemision(guiaRelacionada) ? { guiaRelacionada: parsearGuiaRemision(guiaRelacionada) } : {}),
           ...(ordenCompraId ? { ordenCompra: ordenCompraId } : {}),
@@ -574,7 +637,8 @@ export default function EmitirComprobante() {
       moneda,
       // El servidor liga la factura con este comprobante (mismo número, cliente, moneda y total).
       comprobante:        dataCpe.id,
-      subtotal:           totales.base,
+      // Exportación: sin IGV y el cargo (flete, embalaje) también se cobra: el total del comprobante.
+      subtotal:           exportacion ? totalGeneral : totales.base,
       ...(ocOrigen ? {
         descripcion:        ocOrigen.descripcion || ocOrigen.titulo || "",
         encargado:          ocOrigen.encargado || "",
@@ -631,6 +695,10 @@ export default function EmitirComprobante() {
     setPartidasOC([]);
     setMontosFijos(false);
     setFacturaInterna(null);
+    setExportacion(false);
+    setTipoExportacion("0200");
+    setNotaExportacion("");
+    setOtrosCargosDescripcion("");
     setResultado(null);
     setError("");
   };
@@ -674,9 +742,9 @@ export default function EmitirComprobante() {
           )}
         </div>
       )}
-      {ocOrigen?.afectoIgv === false && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3 mb-5">
-          {MSG_OC_SIN_IGV}
+      {ocOrigen?.afectoIgv === false && !ro && (
+        <div className="bg-sky-50 border border-sky-200 text-sky-800 text-sm rounded-lg px-4 py-3 mb-5">
+          Esta OC es de una cotización sin IGV (venta al exterior): se emite como factura de exportación.
         </div>
       )}
       {error && (
@@ -704,6 +772,39 @@ export default function EmitirComprobante() {
             </button>
           ))}
         </div>
+
+        {/* Exportación: solo factura. Una OC sin IGV va siempre como exportación; una OC gravada, nunca. */}
+        {tipoDoc === "01" && (
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-4 mb-5">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+              <input type="checkbox" checked={exportacion} className="w-4 h-4"
+                disabled={ro || !!ocOrigen}
+                title={ocOrigen ? "Lo decide la orden de compra (con o sin IGV)." : undefined}
+                onChange={(e) => activarExportacion(e.target.checked)} />
+              Exportación (cliente del exterior, sin IGV)
+            </label>
+            {exportacion && (
+              <div className="grid grid-cols-2 gap-4 mt-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Tipo de exportación<Oblig /></label>
+                  <select value={tipoExportacion} onChange={(e) => setTipoExportacion(e.target.value)} disabled={ro}
+                    className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500">
+                    {OPERACIONES_EXPORTACION.map((o) => <option key={o.valor} value={o.valor}>{o.valor} — {o.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Nota de la factura (Incoterm, dirección y país del cliente)</label>
+                  <textarea value={notaExportacion} onChange={(e) => setNotaExportacion(e.target.value)} disabled={ro} rows={2} maxLength={500}
+                    placeholder="Ej. FACTURA COMERCIAL A 30 DÍAS, INCOTERM EXW EX WORKS. KM 6.5 VÍA DURÁN TAMBO, GUAYAS - ECUADOR"
+                    className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500" />
+                </div>
+                <p className="col-span-2 text-xs text-gray-500">
+                  Los ítems van con afectación 40 (Exportación): sin IGV, detracción ni retención. Al crédito las cuotas son opcionales.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Cabecera */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
@@ -760,7 +861,7 @@ export default function EmitirComprobante() {
                 {formaPago === "Credito" && (
                   <div className="col-span-2 mt-2">
                     <div className="flex items-center justify-between mb-2">
-                      <label className="block text-xs font-medium text-gray-500">Cuotas de pago<Oblig /></label>
+                      <label className="block text-xs font-medium text-gray-500">Cuotas de pago{exportacion ? " (opcional)" : <Oblig />}</label>
                       <span className="text-xs text-gray-400">
                         Monto neto pendiente: {moneda} {montoNetoPendiente.toFixed(2)}
                       </span>
@@ -867,13 +968,26 @@ export default function EmitirComprobante() {
         {/* Receptor */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Receptor</p>
+          {exportacion && !ro && (
+            <div className="mb-4">
+              <label className="block text-xs font-medium text-gray-500 mb-1">Cliente del exterior registrado</label>
+              <select value="" onChange={(e) => elegirClienteExterior(e.target.value)} className="w-full input-field">
+                <option value="">{clientesExterior.length ? "— Autocompletar desde Empresas —" : "— Sin clientes del exterior en Empresas —"}</option>
+                {clientesExterior.map((e) => (
+                  <option key={e._id} value={e._id}>{e.razonSocial} — {e.docExtranjero.numero}{e.docExtranjero.pais ? ` (${e.docExtranjero.pais})` : ""}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">Tipo de documento</label>
               <select name="schemeID" value={receptor.schemeID} onChange={handleReceptor}
-                disabled={ro || tipoDoc === "01"}
+                disabled={ro || (tipoDoc === "01" && !exportacion)}
                 className="w-full input-field w-auto disabled:bg-gray-50 disabled:text-gray-500">
-                {TIPO_DOC_RECEPTOR.map((t) => (
+                {(exportacion ? TIPO_DOC_NO_DOMICILIADO
+                  : esNota && esNoDomiciliado(receptor.schemeID) ? [...TIPO_DOC_RECEPTOR, ...TIPO_DOC_NO_DOMICILIADO.filter((t) => t.valor !== "7")]
+                  : TIPO_DOC_RECEPTOR).map((t) => (
                   <option key={t.valor} value={t.valor}>{t.label}</option>
                 ))}
               </select>
@@ -962,7 +1076,7 @@ export default function EmitirComprobante() {
                     </td>
                     <td className="px-3 py-2">
                       <select value={item.afectacion} onChange={(e) => handleItem(item._key, "afectacion", e.target.value)}
-                        disabled={ro || montosFijos} className="w-full input-field w-auto">
+                        disabled={ro || montosFijos || exportacion} className="w-full input-field w-auto">
                         {AFECTACION_IGV.map((a) => (
                           <option key={a.valor} value={a.valor}>{a.label}</option>
                         ))}
@@ -1004,9 +1118,18 @@ export default function EmitirComprobante() {
                   {!ro && <td />}
                 </tr>
                 <tr>
-                  <td colSpan={7} className="px-4 py-2 text-right text-xs text-gray-500">Otros cargos (no afectos a IGV)</td>
+                  <td colSpan={7} className="px-4 py-2 text-right text-xs text-gray-500">
+                    {/* El flete o embalaje de una exportación se agrega aunque los montos vengan fijos de la OC. */}
+                    <div className="flex items-center justify-end gap-2">
+                      {!ro && (!montosFijos || exportacion) ? (
+                        <input value={otrosCargosDescripcion} onChange={(e) => setOtrosCargosDescripcion(e.target.value)} maxLength={120}
+                          placeholder="Descripción del cargo (ej. flete, embalaje)" className="input-field w-72 text-xs" />
+                      ) : otrosCargosDescripcion && <span className="text-gray-700">{otrosCargosDescripcion} ·</span>}
+                      <span>Otros cargos (no afectos a IGV)</span>
+                    </div>
+                  </td>
                   <td className="px-3 py-2 text-right">
-                    {ro || montosFijos ? otrosCargosNum.toFixed(2) : (
+                    {ro || (montosFijos && !exportacion) ? otrosCargosNum.toFixed(2) : (
                       <input type="number" min="0" step="0.01" value={otrosCargos}
                         onChange={(e) => setOtrosCargos(e.target.value)} onWheel={(e) => e.target.blur()}
                         placeholder="0.00"
@@ -1070,6 +1193,7 @@ export default function EmitirComprobante() {
 
           {!esNota && (
             <>
+              {!exportacion && (
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-500 mb-3">
                   <input type="checkbox" checked={detraccionAplica} disabled={ro}
@@ -1140,9 +1264,10 @@ export default function EmitirComprobante() {
                   </div>
                 )}
               </div>
+              )}
 
-              {/* Solo en factura: la retención del IGV no aplica a boletas. */}
-              {tipoDoc === "01" && (
+              {/* Solo en factura: la retención del IGV no aplica a boletas ni a la exportación. */}
+              {tipoDoc === "01" && !exportacion && (
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-500 mb-3">
                   <input type="checkbox" checked={retencionAplica} disabled={ro}
