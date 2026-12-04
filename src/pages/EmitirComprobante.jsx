@@ -41,6 +41,8 @@ const NOMBRE_EMISOR = "INTALES";
 const SERIE_POR_TIPO = { "01": "F001", "03": "B001", "07": "FC01", "08": "FD01" };
 const NOMBRE_TIPO_DOC = { "01": "la factura", "03": "la boleta", "07": "la nota de crédito", "08": "la nota de débito" };
 
+const CUENTA_DETRACCION_INTALES = "00057103825";
+
 // Marca visual de campo obligatorio, junto al texto del label.
 function Oblig() {
   return <span className="text-red-500 ml-0.5">*</span>;
@@ -70,7 +72,7 @@ export default function EmitirComprobante() {
   const [detraccionAplica, setDetraccionAplica] = useState(false);
   const [detraccionCodigoBien, setDetraccionCodigoBien] = useState("");
   const [detraccionPorcentaje, setDetraccionPorcentaje] = useState("");
-  const [detraccionCuentaBancaria, setDetraccionCuentaBancaria] = useState("");
+  const [detraccionCuentaBancaria, setDetraccionCuentaBancaria] = useState(CUENTA_DETRACCION_INTALES);
   const [retencionAplica, setRetencionAplica] = useState(false);
   const [retencionPorcentaje, setRetencionPorcentaje] = useState("3");
   const [numeroOrdenCompra, setNumeroOrdenCompra] = useState("");
@@ -617,7 +619,7 @@ export default function EmitirComprobante() {
     setDetraccionAplica(false);
     setDetraccionCodigoBien("");
     setDetraccionPorcentaje("");
-    setDetraccionCuentaBancaria("");
+    setDetraccionCuentaBancaria(CUENTA_DETRACCION_INTALES);
     setRetencionAplica(false);
     setRetencionPorcentaje("3");
     setNumeroOrdenCompra("");

@@ -41,6 +41,7 @@ const CONDUCTORES_GRE = [
   { licencia: "Q48986632", apellidos: "VILLAVICENCIO CRUZ", nombres: "PEDRO BEN HUR" },
   { licencia: "Q43168806", apellidos: "ESPADIN PAREDES", nombres: "GIANCARLO FRANK" },
   { licencia: "Q71723790", apellidos: "CESPEDES SALCEDO", nombres: "ERNESTO FRANCO" },
+  { licencia: "Q48637853", apellidos: "LLANOS BRUNO", nombres: "JHON KENEDY" },
 ];
 const dniDeLicencia = (licencia) => licencia.replace(/^Q/i, "");
 
@@ -118,7 +119,7 @@ export default function EmitirGuia() {
   const [tipoGuia, setTipoGuia]         = useState("REMITENTE");
   const [serie, setSerie]               = useState(SERIE_POR_TIPO_GUIA.REMITENTE);
   const [modalidadTraslado, setModalidadTraslado] = useState("02");
-  const [motivoTraslado, setMotivoTraslado]       = useState("01");
+  const [motivoTraslado, setMotivoTraslado]       = useState("14");
   const [descripcionMotivo, setDescripcionMotivo] = useState("");
   const [fechaTraslado, setFechaTraslado]         = useState("");
   const [fechaEntregaBienesTransportista, setFechaEntregaBienesTransportista] = useState("");
@@ -484,7 +485,7 @@ export default function EmitirGuia() {
   const nuevo = () => {
     setSerie(SERIE_POR_TIPO_GUIA[tipoGuia]);
     setModalidadTraslado("02");
-    setMotivoTraslado("01");
+    setMotivoTraslado("14");
     setDescripcionMotivo("");
     setFechaTraslado("");
     setFechaEntregaBienesTransportista("");
