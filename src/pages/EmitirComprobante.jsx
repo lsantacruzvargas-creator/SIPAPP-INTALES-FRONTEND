@@ -329,7 +329,6 @@ export default function EmitirComprobante() {
   const montoRedondeoNum = Number(montoRedondeo) || 0;
   const totales = totalesComprobante(itemsCalc, otrosCargosNum, montoRedondeoNum);
   const totalGeneral = totales.totalPagar;
-  const sumaCuotas = r2(cuotas.reduce((s, c) => s + (Number(c.monto) || 0), 0));
 
   // Monto neto a depositar = detraccionPorcentaje% del total a pagar — ya no es un input libre,
   // se deriva siempre del total y el porcentaje vigente (evita que quede desincronizado si el
@@ -380,6 +379,18 @@ export default function EmitirComprobante() {
   // Lo que deben sumar las cuotas: el XML informa como monto neto pendiente el total menos la
   // detracción (va al Banco de la Nación) y menos la retención; el total del comprobante no cambia.
   const montoNetoPendiente = r2(totalGeneral - (detraccionAplica ? Number(detraccionMontoNeto) || 0 : 0) - retencionMonto);
+  // Cuotas predefinidas: el monto neto pendiente repartido en partes iguales entre las cuotas que no se editaron a mano
+  // (monto ""), la última con el céntimo del redondeo. Borrar un monto lo devuelve al reparto automático.
+  const cuotasCalc = (() => {
+    const fijas = cuotas.filter((c) => c.monto !== "");
+    const nAuto = cuotas.length - fijas.length;
+    const resto = r2(montoNetoPendiente - fijas.reduce((s, c) => s + (Number(c.monto) || 0), 0));
+    const parte = nAuto ? Math.floor((resto / nAuto) * 100) / 100 : 0;
+    const ultimaAuto = cuotas.reduce((u, c, i) => (c.monto === "" ? i : u), -1);
+    return cuotas.map((c, i) => (c.monto !== "" ? { ...c, auto: false }
+      : { ...c, monto: i === ultimaAuto ? r2(resto - parte * (nAuto - 1)) : parte, auto: true }));
+  })();
+  const sumaCuotas = r2(cuotasCalc.reduce((s, c) => s + (Number(c.monto) || 0), 0));
   // SUNAT exige igualdad exacta al céntimo (3319) — sin tolerancia de ±0.01.
   const cuotasCuadran = Math.abs(sumaCuotas - montoNetoPendiente) < 0.005;
 
@@ -470,8 +481,8 @@ export default function EmitirComprobante() {
     // Exportación al crédito: las cuotas son opcionales (SEE-SOL las omite); si se ponen, deben cuadrar.
     if (!esNota && formaPago === "Credito" && (!exportacion || cuotas.length > 0)) {
       if (cuotas.length === 0) return "Agrega al menos una cuota de pago para el crédito.";
-      for (const c of cuotas) {
-        if (!c.monto || Number(c.monto) <= 0) return "Cada cuota debe tener un monto mayor a 0.";
+      for (const c of cuotasCalc) {
+        if (!(Number(c.monto) > 0)) return "Cada cuota debe tener un monto mayor a 0.";
         if (!c.fechaVencimiento) return "Cada cuota debe tener una fecha de vencimiento.";
       }
       // Exacto: SUNAT rechaza (3319) un crédito cuyas cuotas no suman el monto neto pendiente.
@@ -569,7 +580,7 @@ export default function EmitirComprobante() {
           items: itemsBody,
           formaPago,
           ...(formaPago === "Credito" && cuotas.length ? {
-            cuotas: cuotas.map((c, idx) => ({
+            cuotas: cuotasCalc.map((c, idx) => ({
               numero: idx + 1,
               monto: Number(c.monto),
               fechaVencimiento: c.fechaVencimiento,
@@ -655,7 +666,7 @@ export default function EmitirComprobante() {
       }),
     };
     if (formaPago === "Credito" && cuotas.length) {
-      factPayload.cuotas = cuotas.map((c) => ({ monto: Number(c.monto), fechaVencimiento: c.fechaVencimiento }));
+      factPayload.cuotas = cuotasCalc.map((c) => ({ monto: Number(c.monto), fechaVencimiento: c.fechaVencimiento }));
     }
     const resF = await fetchAuth("/facturas", { method: "POST", body: JSON.stringify(factPayload) });
     if (!resF.ok) {
@@ -861,9 +872,12 @@ export default function EmitirComprobante() {
                 {formaPago === "Credito" && (
                   <div className="col-span-2 mt-2">
                     <div className="flex items-center justify-between mb-2">
-                      <label className="block text-xs font-medium text-gray-500">Cuotas de pago{exportacion ? " (opcional)" : <Oblig />}</label>
+                      <label className="block text-xs font-medium text-gray-500">
+                        Monto neto pendiente: <span className="font-semibold text-gray-800">{moneda} {montoNetoPendiente.toFixed(2)}</span>
+                        {exportacion ? " (cuotas opcionales)" : <Oblig />}
+                      </label>
                       <span className="text-xs text-gray-400">
-                        Monto neto pendiente: {moneda} {montoNetoPendiente.toFixed(2)}
+                        Total con IGV{detraccionAplica ? " − detracción" : ""}{retencionAplica ? " − retención" : ""}, repartido entre las cuotas
                       </span>
                     </div>
                     <div className="border border-gray-100 rounded-lg overflow-hidden">
@@ -877,14 +891,14 @@ export default function EmitirComprobante() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {cuotas.map((c, idx) => (
+                          {cuotasCalc.map((c, idx) => (
                             <tr key={c._key}>
                               <td className="px-3 py-2 text-gray-400">Cuota{String(idx + 1).padStart(3, "0")}</td>
                               <td className="px-3 py-2">
-                                <input type="number" min="0" step="0.01" value={c.monto}
+                                <input type="number" min="0" step="0.01" value={c.auto ? Number(c.monto).toFixed(2) : c.monto}
                                   onChange={(e) => handleCuota(c._key, "monto", e.target.value)} onWheel={(e) => e.target.blur()}
-                                  disabled={ro} required
-                                  className="w-full input-field w-auto" />
+                                  disabled={ro} required title={c.auto ? "Calculado: el neto pendiente repartido entre las cuotas" : undefined}
+                                  className={`w-full input-field w-auto ${c.auto ? "text-gray-500" : ""}`} />
                               </td>
                               <td className="px-3 py-2">
                                 <input type="date" value={c.fechaVencimiento}
