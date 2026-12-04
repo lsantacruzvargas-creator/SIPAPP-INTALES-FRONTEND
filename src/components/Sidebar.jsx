@@ -160,6 +160,7 @@ export default function Sidebar() {
   // - coordinadora (nuevo rol): Almacén (nivel almacenero), Inventario,
   //   OTs (nivel admin), Cotizaciones y Órdenes de Compra de solo lectura
   //   (sin precios/montos) — ver detalle de permisos en cada página/ruta.
+  // - supervisor: OTs y Estatus de Compras (solo lectura, sin montos).
   // - Compras (SC → licitación → OC a proveedor): admin, jefatura y vendedor.
   // - Tesorería (por pagar/cobrar, movimientos, SIRE): admin, jefatura, facturacion, tesorero y contador.
   // - tesorero y contador: Tesorería, Facturas y Fact. Electrónica (ver y descargar).
@@ -182,6 +183,7 @@ export default function Sidebar() {
     { to: "/almacen", label: "Almacén", Icon: IconArchive, show: esAdmin || esAlmacenero || esJefatura || esCoordinadora },
     { to: "/inventario", label: "Inventario", Icon: IconBoxes, show: esAdmin || esAlmacenero || esTecnico || esPlanner || esJefatura || esCoordinadora },
     { to: "/requerimientos", label: "Requerimientos", Icon: IconClipboardList, show: esAdmin || esAlmacenero || esJefatura || esCoordinadora || esVendedor },
+    { to: "/estatus-compras", label: "Estatus de Compras", Icon: IconClipboardList, show: esAdmin || esSupervisor },
     { to: "/compras", label: "Compras", Icon: IconBag, show: esAdmin || esJefatura || esCoordinadora || esVendedor },
     { to: "/tesoreria", label: "Tesorería", Icon: IconReceipt, show: esAdmin || esFacturacion || esJefatura || esFinanzas },
     { to: "/contabilidad", label: "Contabilidad", Icon: IconDocument, show: esAdmin || esJefatura || esFinanzas },

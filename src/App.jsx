@@ -22,6 +22,7 @@ import ListaGuias from "./pages/ListaGuias";
 import EmitirGuia from "./pages/EmitirGuia";
 import Inventario from "./pages/Inventario";
 import Requerimientos from "./pages/Requerimientos";
+import EstatusCompras from "./pages/EstatusCompras";
 import Compras from "./pages/Compras";
 import Tesoreria from "./pages/Tesoreria";
 import Contabilidad from "./pages/Contabilidad";
@@ -218,6 +219,15 @@ export default function App() {
         element={
           <ProtectedRoute roles={["admin", "almacenero", "jefatura", "coordinadora", "vendedor"]}>
             <Layout><Requerimientos /></Layout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/estatus-compras"
+        element={
+          <ProtectedRoute roles={["admin", "supervisor"]}>
+            <Layout><EstatusCompras /></Layout>
           </ProtectedRoute>
         }
       />
