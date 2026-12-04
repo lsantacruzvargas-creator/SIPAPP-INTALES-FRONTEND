@@ -13,7 +13,7 @@ import {
 import { puedeEmitirCpe, rolDeSesion } from "../utils/roles";
 import { idDe } from "../utils/cotizacionItems";
 
-const FILTROS_VACIO = { tipoGuia: "", estado: "", desde: "", hasta: "" };
+const FILTROS_VACIO = { tipoGuia: "", estado: "", desde: "", hasta: "", destinatario: "", q: "" };
 const SELECT = "input-field w-auto";
 
 // EN_PROCESO (SUNAT aún no responde) no está en ESTADO_COMPROBANTE del catálogo compartido.
@@ -36,6 +36,17 @@ export default function ListaGuias() {
   const [facturando, setFacturando] = useState("");
   const [errorFactura, setErrorFactura] = useState("");
   const puedeFacturar = puedeEmitirCpe(rolDeSesion());
+  // Empresa = destinatario de la guía, por su RUC (o documento si es del exterior).
+  const [empresas, setEmpresas] = useState([]);
+  useEffect(() => {
+    fetchAuth("/empresas")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setEmpresas((Array.isArray(d) ? d : [])
+        .map((e) => ({ doc: e.ruc || e.docExtranjero?.numero, nombre: e.alias || e.razonSocial }))
+        .filter((e) => e.doc)
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))))
+      .catch(() => {});
+  }, []);
 
   const cargar = async () => {
     setCargando(true);
@@ -130,6 +141,13 @@ export default function ListaGuias() {
 
       {/* Filtros */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-center">
+        <input name="q" value={filtros.q} onChange={handleFiltro} maxLength={60}
+          onKeyDown={(e) => { if (e.key === "Enter") buscar(); }}
+          placeholder="N° de guía, OT o descripción" className={`${SELECT} w-64`} />
+        <select name="destinatario" value={filtros.destinatario} onChange={handleFiltro} className={`${SELECT} max-w-xs`}>
+          <option value="">Todas las empresas</option>
+          {empresas.map((e) => <option key={e.doc} value={e.doc}>{e.nombre}</option>)}
+        </select>
         <select name="tipoGuia" value={filtros.tipoGuia} onChange={handleFiltro} className={SELECT}>
           <option value="">Todo tipo</option>
           {TIPO_GUIA.map((t) => (
