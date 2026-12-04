@@ -26,17 +26,32 @@ const VEHICULO_VACIO      = { placa: "" };
 const CONDUCTOR_VACIO     = { tipoDoc: "1", numDoc: "", nombres: "", apellidos: "", licencia: "" };
 const TRANSPORTISTA_VACIO = { ruc: "", razonSocial: "", registroMTC: "" };
 
-// Unidades (vehículo + conductor) recurrentes para transporte privado — vive
-// solo acá en el frontend, no hay modelo/endpoint propio en el backend. Al
-// elegir una del selector se autocompletan los campos de abajo; igual quedan
-// editables por si hace falta corregir algo puntual.
-const UNIDADES_TRANSPORTE = [
-  { dni: "44445381", nombres: "JORGE LUIS", apellidos: "MATEO MUCHA", placa: "BRV173", licencia: "Q44445381" },
-  { dni: "20686237", nombres: "NINO SANDRO", apellidos: "DE LA CRUZ MATEO", placa: "CKQ123", licencia: "Q20686237" },
-  { dni: "10669490", nombres: "CARLOS FRANCISCO", apellidos: "ROJAS NUÑEZ", placa: "D8N646", licencia: "Q10669490" },
-  { dni: "08300982", nombres: "ENRIQUE ANTONIO", apellidos: "AGUILAR PARRA", placa: "D1T008", licencia: "Q08300982" },
-  { dni: "44422626", nombres: "JESUS MANUEL", apellidos: "ALVARADO CAYHUA", placa: "D6R937", licencia: "Q44422626" },
-  { dni: "80653251", nombres: "JOSE LUIS", apellidos: "ALVARADO CAYHUA", placa: "D6R937", licencia: "Q80653251" },
+// Conductores y unidades de Intales para transporte privado — viven solo acá en el frontend, no hay
+// modelo/endpoint propio en el backend. Se eligen por separado (un conductor no siempre maneja la misma
+// unidad); al elegir se autocompletan los campos de abajo, que siguen editables.
+// La licencia es "Q" + DNI: el DNI se obtiene quitándole la Q.
+const CONDUCTORES_GRE = [
+  { licencia: "Q47666576", apellidos: "ANGULO YUYARIMA", nombres: "LEONARDO" },
+  { licencia: "Q43986723", apellidos: "DIAZ GARCIA", nombres: "JUAN CARLOS" },
+  { licencia: "Q73426182", apellidos: "VARGAS DIAZ", nombres: "JOSE EDUARDO" },
+  { licencia: "Q09790662", apellidos: "PORRAS ACOSTA", nombres: "ALBERTO CARLOS" },
+  { licencia: "Q45222711", apellidos: "HUAROC ANAY", nombres: "EDWIN MICHAEL" },
+  { licencia: "Q41893473", apellidos: "HUAMAN BENITES", nombres: "MARCO" },
+  { licencia: "Q80528965", apellidos: "ARIAS HUALLPA", nombres: "DANIEL" },
+  { licencia: "Q48986632", apellidos: "VILLAVICENCIO CRUZ", nombres: "PEDRO BEN HUR" },
+  { licencia: "Q43168806", apellidos: "ESPADIN PAREDES", nombres: "GIANCARLO FRANK" },
+  { licencia: "Q71723790", apellidos: "CESPEDES SALCEDO", nombres: "ERNESTO FRANCO" },
+];
+const dniDeLicencia = (licencia) => licencia.replace(/^Q/i, "");
+
+const PLACAS_GRE = [
+  { placa: "BTX844", unidad: "Camión de Rodilex" },
+  { placa: "B9K890", unidad: "Nissan Frontier" },
+  { placa: "BMG940", unidad: "Hilux" },
+  { placa: "AAQ946", unidad: "Jinbei SY1033DFH4SE" },
+  { placa: "D9E900", unidad: "Camión" },
+  { placa: "B8T721", unidad: "Toyota Hilux" },
+  { placa: "ASQ860", unidad: "Mitsubishi Fuso Canter" },
 ];
 
 // Empresa emisora fija — este ERP emite GRE únicamente a nombre de Intales.
@@ -256,11 +271,9 @@ export default function EmitirGuia() {
   const campoTransportista = (e) => setTransportista({ ...transportista, [e.target.name]: e.target.value });
   const campoVehiculo      = (e) => setVehiculo({ ...vehiculo, [e.target.name]: e.target.value });
   const campoConductor     = (e) => setConductor({ ...conductor, [e.target.name]: e.target.value });
-  const seleccionarUnidad  = (dni) => {
-    const u = UNIDADES_TRANSPORTE.find((x) => x.dni === dni);
-    if (!u) return;
-    setVehiculo({ placa: u.placa });
-    setConductor({ tipoDoc: "1", numDoc: u.dni, nombres: u.nombres, apellidos: u.apellidos, licencia: u.licencia });
+  const seleccionarConductor = (licencia) => {
+    const c = CONDUCTORES_GRE.find((x) => x.licencia === licencia);
+    if (c) setConductor({ tipoDoc: "1", numDoc: dniDeLicencia(c.licencia), nombres: c.nombres, apellidos: c.apellidos, licencia: c.licencia });
   };
 
   const handleItem = (key, campo, valor) =>
@@ -1030,15 +1043,25 @@ export default function EmitirGuia() {
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Vehículo y conductor</p>
             {!ro && (
-              <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Seleccionar unidad</label>
-                <select value="" onChange={(e) => seleccionarUnidad(e.target.value)}
-                  className="w-full input-field w-auto">
-                  <option value="">— Autocompletar desde una unidad guardada —</option>
-                  {UNIDADES_TRANSPORTE.map((u) => (
-                    <option key={u.dni} value={u.dni}>{u.nombres} {u.apellidos} — {u.placa}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Elegir conductor</label>
+                  <select value="" onChange={(e) => seleccionarConductor(e.target.value)} className="w-full input-field">
+                    <option value="">— Autocompletar conductor —</option>
+                    {CONDUCTORES_GRE.map((c) => (
+                      <option key={c.licencia} value={c.licencia}>{c.apellidos} {c.nombres} — {c.licencia}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Elegir placa</label>
+                  <select value="" onChange={(e) => e.target.value && setVehiculo({ ...vehiculo, placa: e.target.value })} className="w-full input-field">
+                    <option value="">— Autocompletar placa —</option>
+                    {PLACAS_GRE.map((v) => (
+                      <option key={v.placa} value={v.placa}>{v.placa} — {v.unidad}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
             <div className="grid grid-cols-3 gap-4 mb-4">
