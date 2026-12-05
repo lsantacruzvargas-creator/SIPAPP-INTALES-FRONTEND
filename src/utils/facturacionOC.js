@@ -97,15 +97,18 @@ export function prellenadoDesdeOC({ oc, partidas, cotizaciones }) {
 
   let items;
   if (elegidas.length > 1) {
-    items = elegidas.map((p) => lineaUnica(p.titulo || cotDe(p.cotizacion)?.titulo || "", p.subtotal, unidad));
+    items = elegidas.map((p) => ({ ...lineaUnica(p.titulo || cotDe(p.cotizacion)?.titulo || "", p.subtotal, unidad), partidaOC: idDe(p._id) }));
   } else if (elegidas.length === 1) {
     const [p] = elegidas;
     const cot = cotDe(p.cotizacion);
     const monto = r2(Number(p.subtotal) || 0);
-    const lineas = lineasDeItems((cot?.items || []).filter((i) => idDe(i.partidaOC) === idDe(p._id)), cot, unidad);
+    // Cada línea recuerda su ítem de la cotización: al quitar filas, Emitir CPE pasa esos ítems a otra partida.
+    const deLaPartida = (cot?.items || []).flatMap((it, indiceCot) => (idDe(it.partidaOC) === idDe(p._id) ? [{ it, indiceCot }] : []));
+    const lineas = lineasDeItems(deLaPartida.map((x) => x.it), cot, unidad)
+      .map((l, k) => ({ ...l, partidaOC: idDe(p._id), indiceCot: deLaPartida[k].indiceCot }));
     items = lineas.length && cuadran(lineas, monto)
       ? lineas
-      : [lineaUnica(p.titulo || cot?.titulo || oc.descripcion || oc.titulo || "", monto, unidad)];
+      : [{ ...lineaUnica(p.titulo || cot?.titulo || oc.descripcion || oc.titulo || "", monto, unidad), partidaOC: idDe(p._id) }];
   } else {
     const deOC = (cotOrigen?.items || []).filter((i) => idDe(i.ocGenerada) === idDe(oc._id));
     const lineas = lineasDeItems(deOC.length ? deOC : cotOrigen?.items || [], cotOrigen, unidad);
@@ -124,4 +127,20 @@ export function prellenadoDesdeOC({ oc, partidas, cotizaciones }) {
     ordenCompraId: idDe(oc._id) || "",
     montosFijos: elegidas.length > 0 || montoOC > 0,
   };
+}
+
+// Filas quitadas en Emitir CPE de lo prellenado desde la OC: una partida sin filas no se factura; una que perdió
+// solo algunos ítems se divide antes de emitir (esos ítems pasan a una partida nueva, por facturar).
+export function planQuitarFilas(originales, actuales, partidasOC) {
+  const presentes = new Set((actuales || []).map((l) => l._key));
+  const partidas = [];
+  const divisiones = [];
+  for (const id of partidasOC || []) {
+    const deLaPartida = (originales || []).filter((l) => l.partidaOC === id);
+    const quitadas = deLaPartida.filter((l) => !presentes.has(l._key));
+    if (deLaPartida.length && quitadas.length === deLaPartida.length) continue;
+    partidas.push(id);
+    if (quitadas.length) divisiones.push({ partida: id, indices: quitadas.map((l) => l.indiceCot) });
+  }
+  return { partidasOC: partidas, divisiones };
 }

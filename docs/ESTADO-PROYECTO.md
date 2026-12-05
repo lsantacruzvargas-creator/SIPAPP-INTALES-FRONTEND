@@ -963,3 +963,16 @@ Contrastada con E001-3499/3500 (emitidas en el SEE-SOL de SUNAT, XML en la raíz
   del pago a cuenta de renta. El RVIE ya la concilia por total e IGV (0).
 - **Asiento:** cuenta «Ventas al exterior» configurable (vacía = la de ventas por defecto) — **[Confirmar con el contador]**.
 - **Pendiente:** probar en SUNAT demo una exportación 0200 con un ítem y un cargo antes de usarla en producción.
+
+## Hecho (2026-12-05) — facturar solo algunas filas de una partida de la OC
+
+- Pedido del cliente: de una partida con varios ítems (p. ej. 4 bridas) facturar solo uno, y dejar los demás por facturar.
+- Emitir CPE (desde el detalle de la OC o desde «Crear factura» de la lista de guías): con montos fijos de OC, cada fila tiene
+  ✕ si queda más de una. Al emitir, la partida que perdió filas se divide con
+  `POST /ordenes-compra/:id/partidas/:partidaId/dividir` `{indices}`: los ítems quitados pasan a una partida nueva (mismo
+  título, «sin facturar») y la factura sale con la partida original. Una partida de la que se quitan todas sus filas
+  (factura de varias partidas, una línea por partida) simplemente no se factura.
+- Roles de edición de OC; sin `exigeBloqueo`, pero 423 si otro usuario tiene la OC abierta. Partida facturada/reservada o
+  OC pagada → 400. Si la emisión falla después de dividir, la OC queda con las dos partidas libres (inocuo).
+- Tests: `test/partidasOC.test.js` (dividir), `Frontend/src/utils/facturacionOC.test.js` (`planQuitarFilas`).
+- SIPAPP-HUAQUIAN tiene la facturación por partidas pero no esta división: no portado (por decidir).

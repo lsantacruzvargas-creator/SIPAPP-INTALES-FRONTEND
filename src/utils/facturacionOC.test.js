@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   prellenadoDesdeOC, ocLegadoLibre, noEnviado, estadoDePartida, partidasFacturadas, numerosFacturaDe, numerosFacturaPorCadena,
-  ocsDeCotizacion, facturasDeCotizacion,
+  ocsDeCotizacion, facturasDeCotizacion, planQuitarFilas,
 } from "./facturacionOC.js";
 
 const cotA = {
@@ -189,4 +189,19 @@ test("facturasDeCotizacion: de sus OC sin partidasOC o con una partida suya; sin
   ];
   assert.deepEqual(facturasDeCotizacion(facturas, ocs, { _id: "cA", numeroDocumento: 7 }).map((f) => f._id), ["f1", "f3", "f4", "f6"]);
   assert.deepEqual(facturasDeCotizacion(facturas, [], { _id: "cA" }).map((f) => f._id), []);
+});
+
+test("una partida por ítems: cada línea guarda su partida y su posición en la cotización", () => {
+  const r = prellenadoDesdeOC({ oc: ocBase, partidas: [ocBase.partidas[0]], cotizaciones: [cotA, cotB] });
+  assert.deepEqual(r.items.map((i) => [i.partidaOC, i.indiceCot]), [["p1", 0], ["p1", 1]]);
+});
+
+test("planQuitarFilas: partida sin filas sale; la que pierde algunos ítems se divide", () => {
+  const orig = [
+    { _key: "a", partidaOC: "p1", indiceCot: 0 }, { _key: "b", partidaOC: "p1", indiceCot: 2 },
+    { _key: "c", partidaOC: "p2" },
+  ];
+  assert.deepEqual(planQuitarFilas(orig, orig, ["p1", "p2"]), { partidasOC: ["p1", "p2"], divisiones: [] });
+  assert.deepEqual(planQuitarFilas(orig, [orig[0], orig[1]], ["p1", "p2"]), { partidasOC: ["p1"], divisiones: [] });
+  assert.deepEqual(planQuitarFilas(orig, [orig[0], orig[2]], ["p1", "p2"]), { partidasOC: ["p1", "p2"], divisiones: [{ partida: "p1", indices: [2] }] });
 });

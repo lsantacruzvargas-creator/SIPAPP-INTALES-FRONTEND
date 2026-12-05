@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fetchAuth } from "../utils/fetchAuth";
 import { fechaHoyLima } from "../utils/fecha";
-import { prellenadoDesdeOC, ocLegadoLibre } from "../utils/facturacionOC";
+import { prellenadoDesdeOC, ocLegadoLibre, planQuitarFilas } from "../utils/facturacionOC";
 import { r2, r0 } from "../utils/redondeo";
 import TablaScroll from "../components/TablaScroll";
 import {
@@ -106,6 +106,8 @@ export default function EmitirComprobante() {
   // _id de las partidas de `ocOrigen` que factura este comprobante ([] = OC legado, entera).
   const [partidasOC, setPartidasOC] = useState([]);
   const [montosFijos, setMontosFijos] = useState(false);
+  // Líneas tal como se prellenaron desde la OC: contra ellas se ven las filas quitadas al emitir (planQuitarFilas).
+  const [itemsOC, setItemsOC] = useState([]);
   const [facturaInterna, setFacturaInterna] = useState(null);
   // Factura de exportación (catálogo 51 0200/0201/0208), como en el SEE-SOL de SUNAT: cliente no domiciliado, ítems con
   // afectación 40, sin IGV, detracción ni retención; al crédito las cuotas son opcionales.
@@ -172,7 +174,9 @@ export default function EmitirComprobante() {
     } else if (emp) setReceptor({ schemeID: "6", numDoc: emp.ruc || "", nombre: emp.razonSocial || "" });
     setTipoBienServicio(p.tipoBienServicio);
     setMoneda(p.moneda);
-    setItems(exterior ? aAfectacion(p.items, "40") : p.items);
+    const lineas = exterior ? aAfectacion(p.items, "40") : p.items;
+    setItems(lineas);
+    setItemsOC(lineas);
     setPartidasOC(p.partidasOC);
     setMontosFijos(p.montosFijos);
     setNumeroOrdenCompra(p.numeroOrdenCompra);
@@ -544,6 +548,23 @@ export default function EmitirComprobante() {
     setCargando(true);
     setError("");
     try {
+      // Filas quitadas: lo no facturado queda en la OC como partida aparte, por facturar.
+      let partidasEmitir = partidasOC;
+      if (ocOrigen) {
+        const plan = planQuitarFilas(itemsOC, items, partidasOC);
+        for (const d of plan.divisiones) {
+          const rDiv = await fetchAuth(`/ordenes-compra/${ocOrigen._id}/partidas/${d.partida}/dividir`, {
+            method: "POST", body: JSON.stringify({ indices: d.indices }),
+          });
+          if (!rDiv.ok) {
+            const det = (await rDiv.json().catch(() => ({}))).mensaje;
+            return setError(`No se pudo separar de la OC las filas quitadas${det ? `: ${det}` : "."}`);
+          }
+        }
+        partidasEmitir = plan.partidasOC;
+        setItemsOC(items);
+        setPartidasOC(partidasEmitir);
+      }
       const receptorBody = {
         numDoc:   receptor.numDoc.trim(),
         nombre:   receptor.nombre.trim(),
@@ -603,7 +624,7 @@ export default function EmitirComprobante() {
           numeroOrdenCompra: numeroOrdenCompra.trim(),
           ...(parsearGuiaRemision(guiaRelacionada) ? { guiaRelacionada: parsearGuiaRemision(guiaRelacionada) } : {}),
           ...(ordenCompraId ? { ordenCompra: ordenCompraId } : {}),
-          ...(ocOrigen ? { partidasOC } : {}),
+          ...(ocOrigen ? { partidasOC: partidasEmitir } : {}),
           // Con respuesta ok el navegador crea la Factura interna (crearFacturaInterna, abajo); si no, el backend.
           facturaInternaDesdeCliente: !!ocOrigen || tipoDoc === "01",
           ...(detraccionAplica ? {
@@ -636,7 +657,7 @@ export default function EmitirComprobante() {
       } else if (data.demo) {
         setResultado({ ...data, aviso: "Comprobante de prueba (ambiente demo de SUNAT): no se creó factura interna." });
       } else if (tipoDoc === "01" && (!conOC(data) || data.estado === "ACEPTADO")) {
-        await crearFacturaInterna(data);
+        await crearFacturaInterna(data, partidasEmitir);
       }
     } catch {
       setError("Error de conexión");
@@ -648,7 +669,7 @@ export default function EmitirComprobante() {
   // Paso 2: crea el registro interno Factura con el número ya emitido en SUNAT, que es lo que Tesorería muestra en
   // «Por cobrar». Desde "Crear Factura" de una OC queda vinculado a ella; una factura emitida suelta se crea sin OC y
   // el servidor toma el cliente del comprobante. Las boletas no pasan: se cobran al contado.
-  const crearFacturaInterna = async (dataCpe) => {
+  const crearFacturaInterna = async (dataCpe, partidasFactura) => {
     const factPayload = {
       numeroFactura:      dataCpe.serie,
       fechaEmision:       fechaHoyLima(),
@@ -664,7 +685,7 @@ export default function EmitirComprobante() {
         numeroGuiaEmision:  ocOrigen.numeroGuiaEmision || "",
         numeroGuiaRemision: ocOrigen.numeroGuiaRemision || "",
         ordenCompra:        ocOrigen._id,
-        partidasOC,
+        partidasOC:         partidasFactura,
         empresa:            ocOrigen.empresa?._id || ocOrigen.empresa,
         codigoSap:          ocOrigen.codigoSap,
         fechaSalida:        ocOrigen.fechaSalida,
@@ -1114,8 +1135,9 @@ export default function EmitirComprobante() {
                     </td>
                     {!ro && (
                       <td className="px-3 py-2 text-center">
-                        {!montosFijos && (
-                          <button type="button" onClick={() => eliminarItem(item._key)} className="text-red-400 hover:text-red-600">✕</button>
+                        {(!montosFijos || (ocOrigen && item.partidaOC && items.length > 1)) && (
+                          <button type="button" onClick={() => eliminarItem(item._key)} className="text-red-400 hover:text-red-600"
+                            title={montosFijos ? "Quitar fila: queda en la OC por facturar" : "Quitar fila"}>✕</button>
                         )}
                       </td>
                     )}
@@ -1182,6 +1204,7 @@ export default function EmitirComprobante() {
           {!ro && montosFijos && (
             <p className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
               Los montos salen de la orden de compra y no se editan; solo la descripción de cada línea.
+              {ocOrigen && items.length > 1 && " Con ✕ quitas una fila: no entra en esta factura y queda en la OC por facturar."}
             </p>
           )}
           {!ro && !montosFijos && (
