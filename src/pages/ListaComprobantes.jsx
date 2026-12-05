@@ -7,6 +7,8 @@ import {
   TIPO_DOC_CPE,
   ESTADO_COMPROBANTE,
   estadoComprobanteClase,
+  DETRACCION_BIENES_SERVICIOS,
+  OPERACIONES_EXPORTACION,
 } from "../utils/catalogosSunat";
 import { generarComprobantePdf } from "../utils/comprobantePdf";
 import { generarFacturaPdf } from "../utils/facturaPdf";
@@ -445,12 +447,22 @@ export default function ListaComprobantes() {
                   <td colSpan={3} className="px-3 py-2 text-right text-xs text-gray-500">IGV</td>
                   <td className="px-3 py-2 text-right font-medium">{simboloMoneda(seleccionado.totales?.moneda)} {seleccionado.totales?.totalIGV?.toFixed(2)}</td>
                 </tr>
+                {Number(seleccionado.totales?.otrosCargos) > 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-3 py-2 text-right text-xs text-gray-500">
+                      Otros cargos{seleccionado.otrosCargosDescripcion ? ` (${seleccionado.otrosCargosDescripcion})` : ""}
+                    </td>
+                    <td className="px-3 py-2 text-right font-medium">{simboloMoneda(seleccionado.totales?.moneda)} {Number(seleccionado.totales.otrosCargos).toFixed(2)}</td>
+                  </tr>
+                )}
                 <tr>
                   <td colSpan={3} className="px-3 py-2 text-right text-sm font-semibold text-gray-800">Total</td>
                   <td className="px-3 py-2 text-right font-bold text-gray-800">{simboloMoneda(seleccionado.totales?.moneda)} {seleccionado.totales?.totalPagar?.toFixed(2)}</td>
                 </tr>
               </tfoot>
             </table>
+
+            <DetallePagoCpe c={seleccionado} />
 
             <div className="flex justify-end gap-3 pt-2">
               {(seleccionado.estado === "RECHAZADO" || seleccionado.estado === "ERROR" || seleccionado.estado === "EN_PROCESO") && (
@@ -510,6 +522,72 @@ export default function ListaComprobantes() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+// Lo que el comprobante lleva además de los ítems: forma de pago y cuotas, detracción (en dólares, también el depósito
+// en soles que va al XML), retención, exportación y observaciones.
+function DetallePagoCpe({ c }) {
+  if (!["01", "03"].includes(c.tipoDoc)) return null;
+  const sim = simboloMoneda(c.totales?.moneda);
+  const n2 = (v) => Number(v || 0).toFixed(2);
+  const det = c.detraccion?.aplica ? c.detraccion : null;
+  const ret = c.retencion?.aplica ? c.retencion : null;
+  const bien = det && DETRACCION_BIENES_SERVICIOS.find((b) => b.codigo === det.codigoBien);
+  const exportacion = c.exportacion?.tipoOperacion && OPERACIONES_EXPORTACION.find((o) => o.valor === c.exportacion.tipoOperacion);
+  const credito = c.formaPago === "Credito";
+  const netoPendiente = Number(c.totales?.totalPagar || 0) - Number(det?.montoNeto || 0) - Number(ret?.monto || 0);
+  const dato = (etq, valor) => (
+    <div><p className="text-xs font-medium text-gray-400">{etq}</p><p className="text-sm text-gray-800">{valor || "—"}</p></div>
+  );
+  return (
+    <div className="space-y-3 mb-4">
+      <div className="grid grid-cols-3 gap-4">
+        {dato("Forma de pago", credito ? "Crédito" : "Contado")}
+        {credito && dato("Monto neto pendiente", `${sim} ${n2(netoPendiente)}`)}
+        {c.fechaVencimiento && dato("Vencimiento", formatearFecha(c.fechaVencimiento))}
+      </div>
+      {credito && c.cuotas?.length > 0 && (
+        <table className="w-full text-sm border border-gray-100 rounded-lg overflow-hidden">
+          <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th className="px-3 py-1.5 text-left">Cuota</th><th className="px-3 py-1.5 text-right">Monto ({sim})</th><th className="px-3 py-1.5 text-left">Vencimiento</th></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {c.cuotas.map((q, i) => (
+              <tr key={i}>
+                <td className="px-3 py-1.5 text-gray-500">Cuota{String(q.numero ?? i + 1).padStart(3, "0")}</td>
+                <td className="px-3 py-1.5 text-right">{n2(q.monto)}</td>
+                <td className="px-3 py-1.5">{q.fechaVencimiento ? formatearFecha(q.fechaVencimiento) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {det && (
+        <div className="border border-amber-200 bg-amber-50 rounded-lg px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-2">
+          <p className="col-span-2 text-xs font-semibold text-amber-800">Operación sujeta a detracción</p>
+          {dato("Bien o servicio", `${det.codigoBien}${bien ? ` — ${bien.descripcion}` : ""}`)}
+          {dato("Porcentaje", det.porcentaje != null ? `${det.porcentaje} %` : "")}
+          {dato("Monto detraído", c.totales?.moneda !== "PEN" && det.montoPen > 0
+            ? `S/ ${n2(det.montoPen)} (${sim} ${n2(det.montoNeto)})` : `${sim} ${n2(det.montoNeto)}`)}
+          {dato("Cuenta Banco de la Nación", det.cuentaBancaria)}
+        </div>
+      )}
+      {ret && (
+        <div className="border border-sky-200 bg-sky-50 rounded-lg px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-2">
+          <p className="col-span-2 text-xs font-semibold text-sky-800">Retención del IGV</p>
+          {dato("Porcentaje", `${ret.porcentaje} %`)}
+          {dato("Monto retenido", `${sim} ${n2(ret.monto)}${ret.montoSoles > 0 ? ` (S/ ${n2(ret.montoSoles)} referencial)` : ""}`)}
+        </div>
+      )}
+      {exportacion && (
+        <div className="border border-sky-200 bg-sky-50 rounded-lg px-4 py-3 space-y-2">
+          <p className="text-xs font-semibold text-sky-800">Exportación — {exportacion.label} ({exportacion.valor})</p>
+          {c.exportacion.nota && <p className="text-sm text-gray-800">{c.exportacion.nota}</p>}
+        </div>
+      )}
+      {c.observaciones && dato("Observaciones", c.observaciones)}
     </div>
   );
 }
