@@ -387,8 +387,15 @@ export default function EmitirComprobante() {
     const resto = r2(montoNetoPendiente - fijas.reduce((s, c) => s + (Number(c.monto) || 0), 0));
     const parte = nAuto ? Math.floor((resto / nAuto) * 100) / 100 : 0;
     const ultimaAuto = cuotas.reduce((u, c, i) => (c.monto === "" ? i : u), -1);
-    return cuotas.map((c, i) => (c.monto !== "" ? { ...c, auto: false }
-      : { ...c, monto: i === ultimaAuto ? r2(resto - parte * (nAuto - 1)) : parte, auto: true }));
+    // Vencimiento por defecto: la emisión (hoy en Lima) + 30 días por cuota; una fecha escrita a mano queda fija.
+    const hoy = new Date(`${fechaHoyLima()}T00:00:00Z`);
+    const aDias = (n) => new Date(hoy.getTime() + n * 86400000).toISOString().slice(0, 10);
+    return cuotas.map((c, i) => ({
+      ...c,
+      ...(c.monto !== "" ? { auto: false } : { monto: i === ultimaAuto ? r2(resto - parte * (nAuto - 1)) : parte, auto: true }),
+      fechaVencimiento: c.fechaVencimiento || aDias(30 * (i + 1)),
+      fechaAuto: !c.fechaVencimiento,
+    }));
   })();
   const sumaCuotas = r2(cuotasCalc.reduce((s, c) => s + (Number(c.monto) || 0), 0));
   // SUNAT exige igualdad exacta al céntimo (3319) — sin tolerancia de ±0.01.
@@ -903,8 +910,8 @@ export default function EmitirComprobante() {
                               <td className="px-3 py-2">
                                 <input type="date" value={c.fechaVencimiento}
                                   onChange={(e) => handleCuota(c._key, "fechaVencimiento", e.target.value)}
-                                  disabled={ro} required
-                                  className="w-full input-field w-auto" />
+                                  disabled={ro} required title={c.fechaAuto ? `Calculada: emisión + ${30 * (idx + 1)} días` : undefined}
+                                  className={`w-full input-field w-auto ${c.fechaAuto ? "text-gray-500" : ""}`} />
                               </td>
                               {!ro && (
                                 <td className="px-3 py-2 text-center">
