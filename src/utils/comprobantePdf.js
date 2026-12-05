@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { marcarRechazado } from "./marcaAguaPdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 
@@ -15,6 +16,7 @@ const simboloMoneda = (moneda) => (moneda === "USD" ? "US$" : "S/");
 // logoUrl es opcional: si no se pasa o falla al cargar, el PDF se genera igual sin logo.
 export function generarComprobantePdf(comprobante, { logoUrl } = {}) {
   const doc = new jsPDF({ compress: true });
+  if (comprobante.estado === "RECHAZADO") marcarRechazado(doc);
   const margin = 14;
   let y = 18;
 

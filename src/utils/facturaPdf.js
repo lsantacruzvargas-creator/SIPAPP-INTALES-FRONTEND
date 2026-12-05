@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { marcarRechazado } from "./marcaAguaPdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
@@ -64,6 +65,7 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   };
   marcaAgua();
   doc.internal.events.subscribe("addPage", marcaAgua);
+  if (c.estado === "RECHAZADO") marcarRechazado(doc);
 
   const moneda = c.totales?.moneda || "PEN";
   const simbolo = moneda === "USD" ? "US$" : "S/";
