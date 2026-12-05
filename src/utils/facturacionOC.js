@@ -129,18 +129,23 @@ export function prellenadoDesdeOC({ oc, partidas, cotizaciones }) {
   };
 }
 
-// Filas quitadas en Emitir CPE de lo prellenado desde la OC: una partida sin filas no se factura; una que perdió
-// solo algunos ítems se divide antes de emitir (esos ítems pasan a una partida nueva, por facturar).
+// Filas quitadas o con menos cantidad en Emitir CPE respecto de lo prellenado desde la OC: una partida sin filas no
+// se factura; de una que perdió parte, lo que no se factura (`{ indice, cantidad }` por ítem de la cotización) pasa a
+// una partida nueva por facturar antes de emitir (POST /ordenes-compra/:id/partidas/:pid/dividir).
 export function planQuitarFilas(originales, actuales, partidasOC) {
-  const presentes = new Set((actuales || []).map((l) => l._key));
+  const actual = new Map((actuales || []).map((l) => [l._key, l]));
   const partidas = [];
   const divisiones = [];
   for (const id of partidasOC || []) {
     const deLaPartida = (originales || []).filter((l) => l.partidaOC === id);
-    const quitadas = deLaPartida.filter((l) => !presentes.has(l._key));
-    if (deLaPartida.length && quitadas.length === deLaPartida.length) continue;
+    if (deLaPartida.length && deLaPartida.every((l) => !actual.has(l._key))) continue;
     partidas.push(id);
-    if (quitadas.length) divisiones.push({ partida: id, indices: quitadas.map((l) => l.indiceCot) });
+    const items = deLaPartida.flatMap((l) => {
+      const queda = actual.has(l._key) ? Number(actual.get(l._key).cantidad) || 0 : 0;
+      const sale = r2(Number(l.cantidad) - queda);
+      return l.indiceCot != null && sale > 0 ? [{ indice: l.indiceCot, cantidad: sale }] : [];
+    });
+    if (items.length) divisiones.push({ partida: id, items });
   }
   return { partidasOC: partidas, divisiones };
 }

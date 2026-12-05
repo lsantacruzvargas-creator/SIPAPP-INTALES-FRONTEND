@@ -196,12 +196,15 @@ test("una partida por ítems: cada línea guarda su partida y su posición en la
   assert.deepEqual(r.items.map((i) => [i.partidaOC, i.indiceCot]), [["p1", 0], ["p1", 1]]);
 });
 
-test("planQuitarFilas: partida sin filas sale; la que pierde algunos ítems se divide", () => {
+test("planQuitarFilas: partida sin filas sale; la que pierde ítems o cantidad se divide", () => {
   const orig = [
-    { _key: "a", partidaOC: "p1", indiceCot: 0 }, { _key: "b", partidaOC: "p1", indiceCot: 2 },
-    { _key: "c", partidaOC: "p2" },
+    { _key: "a", partidaOC: "p1", indiceCot: 0, cantidad: 10 }, { _key: "b", partidaOC: "p1", indiceCot: 2, cantidad: 3 },
+    { _key: "c", partidaOC: "p2", cantidad: 1 },
   ];
   assert.deepEqual(planQuitarFilas(orig, orig, ["p1", "p2"]), { partidasOC: ["p1", "p2"], divisiones: [] });
   assert.deepEqual(planQuitarFilas(orig, [orig[0], orig[1]], ["p1", "p2"]), { partidasOC: ["p1"], divisiones: [] });
-  assert.deepEqual(planQuitarFilas(orig, [orig[0], orig[2]], ["p1", "p2"]), { partidasOC: ["p1", "p2"], divisiones: [{ partida: "p1", indices: [2] }] });
+  assert.deepEqual(planQuitarFilas(orig, [orig[0], orig[2]], ["p1", "p2"]),
+    { partidasOC: ["p1", "p2"], divisiones: [{ partida: "p1", items: [{ indice: 2, cantidad: 3 }] }] });
+  assert.deepEqual(planQuitarFilas(orig, [{ ...orig[0], cantidad: "1" }], ["p1"]),
+    { partidasOC: ["p1"], divisiones: [{ partida: "p1", items: [{ indice: 0, cantidad: 9 }, { indice: 2, cantidad: 3 }] }] });
 });

@@ -969,10 +969,16 @@ Contrastada con E001-3499/3500 (emitidas en el SEE-SOL de SUNAT, XML en la raíz
 - Pedido del cliente: de una partida con varios ítems (p. ej. 4 bridas) facturar solo uno, y dejar los demás por facturar.
 - Emitir CPE (desde el detalle de la OC o desde «Crear factura» de la lista de guías): con montos fijos de OC, cada fila tiene
   ✕ si queda más de una. Al emitir, la partida que perdió filas se divide con
-  `POST /ordenes-compra/:id/partidas/:partidaId/dividir` `{indices}`: los ítems quitados pasan a una partida nueva (mismo
+  `POST /ordenes-compra/:id/partidas/:partidaId/dividir`: los ítems quitados pasan a una partida nueva (mismo
   título, «sin facturar») y la factura sale con la partida original. Una partida de la que se quitan todas sus filas
   (factura de varias partidas, una línea por partida) simplemente no se factura.
 - Roles de edición de OC; sin `exigeBloqueo`, pero 423 si otro usuario tiene la OC abierta. Partida facturada/reservada o
   OC pagada → 400. Si la emisión falla después de dividir, la OC queda con las dos partidas libres (inocuo).
 - Tests: `test/partidasOC.test.js` (dividir), `Frontend/src/utils/facturacionOC.test.js` (`planQuitarFilas`).
+- **Por cantidad (2026-12-05, decisión del usuario: «dividir la línea»):** en las filas de ítems también se edita la
+  cantidad (hasta lo pendiente). El body de `dividir` es `{ items: [{ indice, cantidad }] }`: toda la cantidad mueve el
+  ítem a la partida nueva; parte deja el resto en el ítem y agrega **al final de la cotización** una línea igual (mismo
+  precio, `ocGenerada`, `otGenerada`) con lo que sale, en la partida nueva. La cotización muestra entonces dos líneas para
+  ese ítem; su total no cambia. Toca `updatedAt` de la cotización (quien la tenga abierta recibe 409) y responde 423 si
+  otro usuario la tiene tomada. Test de punta a punta en `test/emisionPartidas.test.js` («facturar 1 de 10»).
 - SIPAPP-HUAQUIAN tiene la facturación por partidas pero no esta división: no portado (por decidir).

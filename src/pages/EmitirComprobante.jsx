@@ -532,6 +532,10 @@ export default function EmitirComprobante() {
       if (!item.descripcion.trim()) return "Todos los ítems deben tener descripción.";
       if (!item.cantidad || Number(item.cantidad) <= 0) return "La cantidad de cada ítem debe ser mayor a 0.";
       if (item.valorUnitario === "" || Number(item.valorUnitario) < 0) return "El valor unitario de cada ítem debe ser válido.";
+      const pendiente = item.indiceCot != null && itemsOC.find((l) => l._key === item._key)?.cantidad;
+      if (pendiente && Number(item.cantidad) > Number(pendiente)) {
+        return `La cantidad de «${item.descripcion.trim()}» no puede pasar de ${pendiente} (lo pendiente en la OC).`;
+      }
     }
     return null;
   };
@@ -554,7 +558,7 @@ export default function EmitirComprobante() {
         const plan = planQuitarFilas(itemsOC, items, partidasOC);
         for (const d of plan.divisiones) {
           const rDiv = await fetchAuth(`/ordenes-compra/${ocOrigen._id}/partidas/${d.partida}/dividir`, {
-            method: "POST", body: JSON.stringify({ indices: d.indices }),
+            method: "POST", body: JSON.stringify({ items: d.items }),
           });
           if (!rDiv.ok) {
             const det = (await rDiv.json().catch(() => ({}))).mensaje;
@@ -1099,7 +1103,8 @@ export default function EmitirComprobante() {
                     <td className="px-3 py-2">
                       <input type="number" min="0" step="0.01" value={item.cantidad}
                         onChange={(e) => handleItem(item._key, "cantidad", e.target.value)} onWheel={(e) => e.target.blur()}
-                        required disabled={ro || montosFijos}
+                        max={itemsOC.find((l) => l._key === item._key)?.cantidad}
+                        required disabled={ro || (montosFijos && item.indiceCot == null)}
                         className="w-full input-field w-auto" />
                     </td>
                     <td className="px-3 py-2">
@@ -1204,7 +1209,7 @@ export default function EmitirComprobante() {
           {!ro && montosFijos && (
             <p className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
               Los montos salen de la orden de compra y no se editan; solo la descripción de cada línea.
-              {ocOrigen && items.length > 1 && " Con ✕ quitas una fila: no entra en esta factura y queda en la OC por facturar."}
+              {ocOrigen && items.some((i) => i.indiceCot != null) && " Puedes bajar la cantidad de un ítem o quitar la fila con ✕: lo que no se factura queda en la OC por facturar."}
             </p>
           )}
           {!ro && !montosFijos && (
