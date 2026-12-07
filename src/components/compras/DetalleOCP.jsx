@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha } from "../../utils/fecha";
-import { money, idDe, etiquetaMedioPago } from "../../utils/compras";
+import { money, idDe, etiquetaMedioPago, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import ArchivosProveedor from "./ArchivosProveedor";
 import { conBloqueo } from "../../utils/bloqueoApi";
@@ -10,6 +10,9 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
   const [ocp, setOcp] = useState(null);
   // null = sin editar; string = texto en edición.
   const [obs, setObs] = useState(null);
+  // null = sin cambios; { medioPago, personaRendicion } = cambio sin guardar.
+  const [pago, setPago] = useState(null);
+  const [errorPago, setErrorPago] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,6 +39,24 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
       if (!r.ok) { setError(d.mensaje || "No se pudieron guardar las observaciones."); return; }
       setOcp(d);
       setObs(null);
+      onCambio?.();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const guardarPago = async () => {
+    if (pago.medioPago === "rendicion" && !pago.personaRendicion.trim()) return setErrorPago("Indica quién compra por rendición.");
+    setGuardando(true);
+    setErrorPago("");
+    try {
+      const r = await conBloqueo("ordenCompraProveedor", ocp._id, (h) => fetchAuth(`/ordenes-compra-proveedor/${ocp._id}/medio-pago`, {
+        headers: h, method: "PATCH", body: JSON.stringify(pago),
+      }));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErrorPago(d.mensaje || "No se pudo cambiar el medio de pago."); return; }
+      setOcp(d);
+      setPago(null);
       onCambio?.();
     } finally {
       setGuardando(false);
@@ -71,7 +92,33 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
             {dato("Fecha", formatearFecha(ocp.fecha))}
             {dato("Licitación", ocp.licitacion?.codigo)}
             {dato("Forma de pago", ocp.formaPago)}
-            {dato("Pago por", etiquetaMedioPago(ocp))}
+            {ocp.anulada ? dato("Pago por", etiquetaMedioPago(ocp)) : (
+              <div>
+                <dt className="text-[11px] uppercase text-gray-400">Pago por</dt>
+                <dd className="space-y-1">
+                  <select value={pago?.medioPago ?? (ocp.medioPago || "deposito")} disabled={guardando}
+                    onChange={(e) => { setErrorPago(""); setPago({ medioPago: e.target.value, personaRendicion: pago?.personaRendicion ?? (ocp.personaRendicion || "") }); }}
+                    className="w-full border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300">
+                    {MEDIOS_PAGO_OCP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  {pago?.medioPago === "rendicion" ? (
+                    <input value={pago.personaRendicion} maxLength={120} placeholder="Quién compra (se le devuelve)" disabled={guardando}
+                      onChange={(e) => setPago({ ...pago, personaRendicion: e.target.value })}
+                      className="w-full border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
+                  ) : !pago && ocp.medioPago === "rendicion" && (
+                    <button type="button" onClick={() => setPago({ medioPago: "rendicion", personaRendicion: ocp.personaRendicion || "" })}
+                      className="text-xs text-gray-600 hover:underline text-left">{ocp.personaRendicion} · <span className="text-purple-600">cambiar</span></button>
+                  )}
+                  {pago && (
+                    <div className="flex gap-2">
+                      <button type="button" onClick={guardarPago} disabled={guardando} className="text-xs bg-purple-600 text-white px-3 py-1 rounded-lg hover:bg-purple-700 disabled:opacity-50">Guardar</button>
+                      <button type="button" onClick={() => { setPago(null); setErrorPago(""); }} disabled={guardando} className="text-xs border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
+                    </div>
+                  )}
+                  {errorPago && <p className="text-xs text-red-500">{errorPago}</p>}
+                </dd>
+              </div>
+            )}
             {dato("Lugar de entrega", ocp.lugarEntrega)}
             {dato("Fecha de entrega", ocp.fechaEntrega ? formatearFecha(ocp.fechaEntrega) : "")}
             {dato("Emitida por", ocp.emitidaPor)}
