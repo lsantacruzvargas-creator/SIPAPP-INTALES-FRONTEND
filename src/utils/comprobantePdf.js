@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import { marcarRechazado } from "./marcaAguaPdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
+import { nombrePdf } from "./nombrePdf";
 
 const TIPO_DOC_LABEL = {
   "01": "FACTURA ELECTRÓNICA",
@@ -218,5 +219,5 @@ export function generarComprobantePdf(comprobante, { logoUrl } = {}) {
     }
   }
 
-  doc.save(`${comprobante.nombreArchivo || serieCorrelativo}.pdf`);
+  doc.save(nombrePdf(comprobante.nombreArchivo || serieCorrelativo, comprobante.receptor?.nombre));
 }

@@ -4,6 +4,7 @@ import { fetchAuth } from "./fetchAuth";
 import { formatearFecha } from "./fecha";
 import { cargarImagen, formatoImagen, DIRECCION_EMISOR } from "./cotizacionPdf";
 import { money } from "./compras";
+import { nombrePdf } from "./nombrePdf";
 
 const NAVY = [0, 0, 40];
 const M = 12;
@@ -112,7 +113,7 @@ export async function exportarSolicitudCotizacionPdf(licitacion, proveedor) {
   doc.setFontSize(9);
   const ancho = doc.internal.pageSize.getWidth() - M * 2;
   doc.text(doc.splitTextToSize("Favor de cotizar precios unitarios sin IGV indicando moneda, plazo de entrega y forma de pago.", ancho), M, y);
-  doc.save(`${licitacion.codigo}_${empresa.ruc || proveedor.ruc || "proveedor"}.pdf`);
+  doc.save(nombrePdf(`${licitacion.codigo}_${empresa.ruc || proveedor.ruc || "proveedor"}`, empresa.razonSocial || proveedor.razonSocial));
 }
 
 export async function exportarOrdenCompraProveedorPdf(ocp) {
@@ -156,5 +157,5 @@ export async function exportarOrdenCompraProveedorPdf(ocp) {
     doc.setFont("helvetica", "normal");
     doc.text(doc.splitTextToSize(ocp.observaciones, PAGE_W - M * 2), M, y + 5);
   }
-  doc.save(`${ocp.codigo}.pdf`);
+  doc.save(nombrePdf(ocp.codigo, ocp.proveedorRazonSocial));
 }

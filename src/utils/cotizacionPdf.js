@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha, anioLima } from "./fecha";
 import { fetchAuth, fetchUpload } from "./fetchAuth";
+import { nombrePdf } from "./nombrePdf";
 
 // Se cargan desde /public (no un import de módulo) para que, si el archivo
 // todavía no fue subido, solo falle la carga de esa imagen puntual en vez
@@ -493,5 +494,5 @@ export const exportarCotizacionPdf = async (cotizacion) => {
   doc.text("Para consulta, reclamo, crédito, sugerencia o reasignación de vendedor(a); enviar un correo a consultas@lexacaucho.com .Donde se detallará", M + 30, y);
   doc.text("la sugerencia, consulta o reclamo, manteniendo la confidencialidad y tomando las medidas necesarias para mejorar el servicio a ustedes.", M + 32, y + 3);
 
-  doc.save(`Cotización N° ${codigoCompleto}.pdf`);
+  doc.save(nombrePdf(`Cotización N° ${codigoCompleto}`, empresa?.razonSocial));
 };

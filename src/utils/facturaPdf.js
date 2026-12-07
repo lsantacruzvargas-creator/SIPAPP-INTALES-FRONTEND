@@ -3,6 +3,7 @@ import { marcarRechazado } from "./marcaAguaPdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
+import { nombrePdf } from "./nombrePdf";
 import { BANCOS, DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion, OPERACIONES_EXPORTACION } from "./catalogosSunat";
 
@@ -310,5 +311,5 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
     y += 3.6;
   });
 
-  doc.save(`Factura ${numero}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
+  doc.save(nombrePdf(`Factura ${numero}`, c.receptor?.nombre || empresa?.razonSocial));
 }

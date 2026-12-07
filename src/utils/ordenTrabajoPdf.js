@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatearFecha, formatearFechaHora } from "./fecha";
 import { cargarImagen, cargarImagenProtegida, formatoImagen } from "./cotizacionPdf";
+import { nombrePdf } from "./nombrePdf";
 
 // Misma paleta que el PDF de la cotización (formato Intales).
 const NAVY = [0, 0, 40];
@@ -187,5 +188,5 @@ export const exportarOrdenTrabajoPdf = async (ot) => {
     doc.text(`OT N° ${numero} · Página ${p} de ${totalPaginas}`, PAGE_W - M, PAGE_H - 6, { align: "right" });
   }
 
-  doc.save(`OT N° ${numero}.pdf`);
+  doc.save(nombrePdf(`OT N° ${numero}`, ot.empresa?.razonSocial));
 };

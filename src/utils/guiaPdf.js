@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
+import { nombrePdf } from "./nombrePdf";
 import { formatearFecha, formatearFechaHora } from "./fecha";
 import { DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
 import { MODALIDAD_TRASLADO, MOTIVO_TRASLADO, UNIDAD_PESO } from "./catalogosSunat";
@@ -208,5 +209,5 @@ export async function generarGuiaPdf(guia) {
     qrX + QR / 2 + 2, qrY + QR + 6, { align: "center" }
   );
 
-  doc.save(`Guia ${numeroGuia(g)}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
+  doc.save(nombrePdf(`Guia ${numeroGuia(g)}`, g.destinatario?.nombre));
 }
