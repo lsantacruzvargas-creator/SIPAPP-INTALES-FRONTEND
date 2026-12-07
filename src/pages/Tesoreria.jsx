@@ -53,7 +53,7 @@ export default function Tesoreria() {
   };
 
   return (
-    <div className="max-w-screen-2xl mx-auto px-4 py-8 space-y-6">
+    <div className="w-[90vw] max-w-full mx-auto px-4 py-8 space-y-6">
       <div>
         <h1 className="text-xl font-bold text-gray-800">Tesorería</h1>
         <p className="text-sm text-gray-400 mt-0.5">Cuentas por pagar y por cobrar, pagos, detracciones y retenciones, bancos, conciliación bancaria y caja chica, conciliación con el SIRE</p>
