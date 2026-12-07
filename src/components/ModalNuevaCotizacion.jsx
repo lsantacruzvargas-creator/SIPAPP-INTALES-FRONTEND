@@ -29,7 +29,7 @@ const FORM_VACIO = {
   empresa: "", tipo: "venta", titulo: "", atencion: "", rq: "",
   fecha: fechaHoyLima(), fechaRecibida: "",
   encargado: "", planta: "", personaContacto: "", condicionPago: "Factura a 30 días",
-  validezOferta: "7", tipoDiasEntrega: "habiles",
+  validezOferta: "7", tipoDiasEntrega: "habiles", incluyeTransporte: "no",
   lugarEntrega: "",
   numeroGuiaEmision: "", numeroGuiaRemision: "", codigoSap: "", fechaSalida: "",
   subtotal: "", descuentoGlobal: "", afectoIgv: true, moneda: "PEN",
@@ -135,6 +135,7 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
       condicionPago: form.condicionPago,
       validezOferta: form.validezOferta,
       tipoDiasEntrega: form.tipoDiasEntrega,
+      incluyeTransporte: form.incluyeTransporte,
       titulo: form.titulo,
       rq: form.rq,
       atencion: form.atencion,
@@ -284,6 +285,13 @@ export default function ModalNuevaCotizacion({ onClose, onCreada }) {
                   <select name="tipoDiasEntrega" value={form.tipoDiasEntrega} onChange={handleChange} className={INP}>
                     <option value="habiles">Días hábiles</option>
                     <option value="utiles">Días útiles</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Transporte</label>
+                  <select name="incluyeTransporte" value={form.incluyeTransporte} onChange={handleChange} className={INP}>
+                    <option value="no">No incluye</option>
+                    <option value="si">Incluye</option>
                   </select>
                 </div>
               </div>

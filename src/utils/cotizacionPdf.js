@@ -366,7 +366,7 @@ export const exportarCotizacionPdf = async (cotizacion) => {
     },
   });
 
-  // ─── Pie: tabla Moneda/Forma de pago/Tiempo de entrega + Subtotal/IGV/Total.
+  // ─── Pie: tabla Moneda/Forma de pago/Transporte + Subtotal/IGV/Total.
   // Pegada directamente debajo de la tabla de ítems (sin espacio de por
   // medio, para que ambas se vean como una sola tabla continua — pedido del
   // usuario) y con columnas LITERALES (sin colSpan) cuyos anchos se derivan
@@ -402,8 +402,8 @@ export const exportarCotizacionPdf = async (cotizacion) => {
         { content: `${simboloDoc} ${Number(cotizacion.igv || 0).toFixed(2)}`, styles: { halign: "right" } },
       ],
       [
-        { content: "TIEMPO DE ENTREGA", styles: { fontStyle: "bold", halign: "left" } },
-        { content: cotizacion.tipoDiasEntrega === "utiles" ? "DÍAS ÚTILES" : "DÍAS HÁBILES" },
+        { content: "TRANSPORTE", styles: { fontStyle: "bold", halign: "left" } },
+        { content: cotizacion.incluyeTransporte === "si" ? "INCLUYE" : "NO INCLUYE" },
         { content: "TOTAL", styles: { fontStyle: "bold", fontSize: 9 } },
         { content: `${simboloDoc} ${Number(cotizacion.total || 0).toFixed(2)}`, styles: { fontStyle: "bold", fontSize: 9, halign: "right" } },
       ],
