@@ -1,4 +1,5 @@
 const OPCIONES = [
+  "Contado",
   "Factura a 30 días",
   "Factura a 60 días",
   "Factura a 90 días",
