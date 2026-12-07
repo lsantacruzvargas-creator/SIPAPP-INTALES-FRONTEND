@@ -945,7 +945,12 @@ Revisión de las 10 heurísticas de Nielsen en todo el frontend; corregidos los 
   devuelva (no como «OC sin facturar»).
 - Pendientes / por confirmar: que el contador confirme la cuenta (469 o una divisionaria, o 1413 si se le entrega
   dinero antes); en US$ la devolución va al TC del día sin diferencia de cambio contra el TC de la factura; el medio de
-  pago no se edita después de generar la OC; el egreso de devolución pagado con caja chica entra a su rendición.
+  pago ya se edita desde el detalle (ver abajo); el egreso de devolución pagado con caja chica entra a su rendición.
+
+- **Forma de pago y «Pago por» editables en el detalle de la OCP (2026-12-07, pedido del usuario):** «Pago por»
+  (`PATCH /ordenes-compra-proveedor/:id/medio-pago`) solo mientras no tenga comprobantes ni devolución; **Forma de pago**
+  (`PATCH …/forma-pago`, texto de `SelectFormaPago`, máx. 120) siempre que no esté anulada, aunque ya tenga comprobantes:
+  solo cambia el PDF y el plazo estimado de lo no facturado en la proyección de pagos. Test en `comprasReportes.test.js`.
 
 ## Hecho (2026-12-04) — factura de exportación (cliente del exterior)
 

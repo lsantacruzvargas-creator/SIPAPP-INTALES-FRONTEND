@@ -4,6 +4,7 @@ import { formatearFecha } from "../../utils/fecha";
 import { money, idDe, etiquetaMedioPago, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import ArchivosProveedor from "./ArchivosProveedor";
+import SelectFormaPago from "../SelectFormaPago";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 export default function DetalleOCP({ ocpId, onClose, onCambio }) {
@@ -13,6 +14,9 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
   // null = sin cambios; { medioPago, personaRendicion } = cambio sin guardar.
   const [pago, setPago] = useState(null);
   const [errorPago, setErrorPago] = useState("");
+  // null = sin cambios; string = forma de pago sin guardar.
+  const [forma, setForma] = useState(null);
+  const [errorForma, setErrorForma] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,6 +67,24 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
     }
   };
 
+  const guardarForma = async () => {
+    if (!forma.trim()) return setErrorForma("Indica la forma de pago.");
+    setGuardando(true);
+    setErrorForma("");
+    try {
+      const r = await conBloqueo("ordenCompraProveedor", ocp._id, (h) => fetchAuth(`/ordenes-compra-proveedor/${ocp._id}/forma-pago`, {
+        headers: h, method: "PATCH", body: JSON.stringify({ formaPago: forma }),
+      }));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErrorForma(d.mensaje || "No se pudo cambiar la forma de pago."); return; }
+      setOcp(d);
+      setForma(null);
+      onCambio?.();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const m = (v) => money(v, ocp.moneda);
   const esGanador = (p) => idDe(p.empresa) === idDe(ocp.proveedor);
   // POST de archivos devuelve la licitación entera; acá solo interesan sus proveedores.
@@ -91,7 +113,23 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
             {dato("RUC", ocp.proveedorRuc)}
             {dato("Fecha", formatearFecha(ocp.fecha))}
             {dato("Licitación", ocp.licitacion?.codigo)}
-            {dato("Forma de pago", ocp.formaPago)}
+            {ocp.anulada ? dato("Forma de pago", ocp.formaPago) : (
+              <div>
+                <dt className="text-[11px] uppercase text-gray-400">Forma de pago</dt>
+                <dd className="space-y-1">
+                  <SelectFormaPago name="formaPago" value={forma ?? (ocp.formaPago || "")}
+                    onChange={(e) => { setErrorForma(""); setForma(e.target.value); }}
+                    className="w-full border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
+                  {forma !== null && (
+                    <div className="flex gap-2">
+                      <button type="button" onClick={guardarForma} disabled={guardando} className="text-xs bg-purple-600 text-white px-3 py-1 rounded-lg hover:bg-purple-700 disabled:opacity-50">Guardar</button>
+                      <button type="button" onClick={() => { setForma(null); setErrorForma(""); }} disabled={guardando} className="text-xs border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
+                    </div>
+                  )}
+                  {errorForma && <p className="text-xs text-red-500">{errorForma}</p>}
+                </dd>
+              </div>
+            )}
             {ocp.anulada ? dato("Pago por", etiquetaMedioPago(ocp)) : (
               <div>
                 <dt className="text-[11px] uppercase text-gray-400">Pago por</dt>
