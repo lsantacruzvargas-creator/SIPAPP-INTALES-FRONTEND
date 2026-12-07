@@ -17,7 +17,7 @@ export const AYUDA = {
       { termino: "Tercero", definicion: "El proveedor, cliente o persona del asiento, identificado por su RUC o DNI." },
       { termino: "Centro de costo", definicion: "Área o actividad a la que se carga un gasto (por ejemplo Taller). Sirve para saber cuánto cuesta cada área." },
       { termino: "Tipo de cambio (TC)", definicion: "Soles por dólar. Las operaciones en dólares se registran en dólares (ME, moneda extranjera) y en soles con su tipo de cambio." },
-      { termino: "Solo lectura", definicion: "Jefatura y tesorero ven Contabilidad; el contador y el administrador la modifican. El tesorero además genera y contabiliza asientos y cierra el mes." },
+      { termino: "Solo lectura", definicion: "Jefatura y tesorero ven Contabilidad; el contador y el administrador la modifican. El tesorero además genera y contabiliza asientos. El mes lo cierran el tesorero o el contador." },
     ],
   },
   asientos: {
@@ -67,12 +67,12 @@ export const AYUDA = {
   },
   cierre: {
     titulo: "Cierre de mes",
-    descripcion: "Cuando todo el mes está generado, contabilizado y exportado, el tesorero lo cierra: desde ahí no se registra nada con fecha de ese mes.",
+    descripcion: "Cuando todo el mes está generado, contabilizado y exportado, el tesorero o el contador lo cierra: desde ahí no se registra nada con fecha de ese mes.",
     terminos: [
       { termino: "Verificación", definicion: "Lista de lo que falta para cerrar: pendientes, documentos sin asiento, borradores, observados, asientos descuadrados o sin exportar." },
-      { termino: "Cerrar el mes", definicion: "Solo el tesorero y solo meses ya terminados. Cerrado, no se registran ni anulan compras, pagos, cobros, movimientos de banco, gastos de caja chica, comprobantes electrónicos ni asientos con fecha de ese mes." },
+      { termino: "Cerrar el mes", definicion: "Solo el tesorero o el contador, y solo meses ya terminados. Cerrado, no se registran ni anulan compras, pagos, cobros, movimientos de banco, gastos de caja chica, comprobantes electrónicos ni asientos con fecha de ese mes." },
       { termino: "Cerrándose", definicion: "Estado de unos segundos mientras se verifica el cierre: nada entra al mes. Si la verificación falla, vuelve a abierto." },
-      { termino: "Reabrir el mes", definicion: "Solo el tesorero, con motivo (por ejemplo, llegó una factura tardía). Queda registrado quién lo había cerrado. Después se genera, exporta y cierra de nuevo." },
+      { termino: "Reabrir el mes", definicion: "Solo el tesorero o el contador, con motivo (por ejemplo, llegó una factura tardía). Queda registrado quién lo había cerrado. Después se genera, exporta y cierra de nuevo." },
       { termino: "Asiento descuadrado", definicion: "Asiento cuyo Debe no es igual a su Haber. Impide el cierre." },
     ],
   },

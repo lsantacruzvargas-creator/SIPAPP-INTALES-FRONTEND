@@ -67,7 +67,7 @@ export default function Contabilidad() {
       {tab === "asientos" && <PanelAsientos cuentas={cuentas} centrosCosto={centrosCosto} puedeEscribir={puedeEscribir} />}
       {tab === "automaticos" && <PanelAutomaticos cuentas={cuentas} centrosCosto={centrosCosto} puedeGenerar={puedeGenerar} puedeEscribir={puedeEscribir} />}
       {tab === "concar" && <PanelExportarConcar puedeEscribir={puedeEscribir} />}
-      {tab === "cierre" && <PanelCierreMes puedeCerrar={rol === "tesorero"} />}
+      {tab === "cierre" && <PanelCierreMes puedeCerrar={["tesorero", "contador"].includes(rol)} />}
       {tab === "ple" && <PanelLibrosPle />}
       {tab === "reportes" && <PanelReportesContables centrosCosto={centrosCosto} />}
       {tab === "configuracion" && <PanelConfiguracionContable cuentas={cuentas} puedeEscribir={puedeEscribir} />}

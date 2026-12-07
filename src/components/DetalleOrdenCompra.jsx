@@ -88,8 +88,8 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   // no puede. Desanular es exclusivo de admin.
   const puedeAnular = ["admin", "jefatura", "coordinadora"].includes(rolActual);
   const esAdmin = rolActual === "admin";
-  // Tesorero ve la OC en solo lectura: su única acción es esta (P1).
-  const puedeMarcarPagada = ["admin", "tesorero"].includes(rolActual);
+  // Tesorero y contador ven la OC en solo lectura: su única acción es esta (P1).
+  const puedeMarcarPagada = ["admin", "tesorero", "contador"].includes(rolActual);
   const bloqueada = bloqueadoPorPago(ordenActual, rolActual);
   const estadoFact = ordenActual.estadoFacturacion;
   const bloqueo = useBloqueoEdicion("ordenCompra", orden._id, orden.updatedAt, { autoEditar: puedeEditar && !orden.anulado && !bloqueada });
@@ -98,7 +98,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   // que ListaOrdenesCompra.jsx y que precios de Cotización (Fase 16). Antes
   // era una lista de bloqueo (solo excluía asistente/coordinadora) que
   // dejaba pasar a planner y otros roles por error. Tesorero los ve para decidir si marca la OC pagada.
-  const puedeVerPrecios = ["admin", "facturacion", "jefatura", "coordinadora", "tesorero"].includes(rolActual);
+  const puedeVerPrecios = ["admin", "facturacion", "jefatura", "coordinadora", "tesorero", "contador"].includes(rolActual);
   // Generar factura es libre (ya no exige confirmar HES/Acta antes) — Admin,
   // Facturación y Jefatura pueden (mismo gate en el backend, POST /facturas
   // puedeCrear en routes/facturas.js; Admin sumado a pedido explícito del

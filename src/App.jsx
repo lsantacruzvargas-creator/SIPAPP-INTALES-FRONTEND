@@ -130,7 +130,7 @@ export default function App() {
       <Route
         path="/ordenes-compra"
         element={
-          <ProtectedRoute roles={["admin", "asistente", "facturacion", "jefatura", "coordinadora", "tesorero"]}>
+          <ProtectedRoute roles={["admin", "asistente", "facturacion", "jefatura", "coordinadora", "tesorero", "contador"]}>
             <Layout><ListaOrdenesCompra /></Layout>
           </ProtectedRoute>
         }

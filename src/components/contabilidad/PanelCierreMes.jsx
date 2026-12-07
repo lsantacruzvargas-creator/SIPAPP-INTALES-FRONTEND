@@ -9,7 +9,7 @@ import PromptAccion from "../PromptAccion";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 
-// Cierre de mes (C3): con todo generado, contabilizado y exportado, el tesorero cierra el mes y nada con efecto
+// Cierre de mes (C3): con todo generado, contabilizado y exportado, el tesorero o el contador cierra el mes y nada con efecto
 // contable entra después (compras, pagos y cobros, bancos, caja chica, CPE, asientos). Reabrir pide motivo.
 export default function PanelCierreMes({ puedeCerrar }) {
   const [mes, setMes] = useState(mesAnteriorLima());
@@ -88,7 +88,7 @@ export default function PanelCierreMes({ puedeCerrar }) {
       {!cerrado && verificacion?.periodo === periodo && (
         verificacion.puedeCerrar ? (
           <p className="text-sm text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
-            Todo generado, contabilizado y exportado: el mes se puede cerrar{puedeCerrar ? "" : " (lo cierra el tesorero)"}.
+            Todo generado, contabilizado y exportado: el mes se puede cerrar{puedeCerrar ? "" : " (lo cierra el tesorero o el contador)"}.
           </p>
         ) : (
           <section className="space-y-2">

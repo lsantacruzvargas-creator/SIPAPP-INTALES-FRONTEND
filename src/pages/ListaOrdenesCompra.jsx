@@ -443,7 +443,7 @@ export default function ListaOrdenesCompra() {
   const rol = getUsuario()?.rol;
   // Administración ve la vista de OC pero no montos/costos — mismo criterio
   // que Cotizaciones (Fase 16). Tesorero los ve para decidir si marca la OC pagada.
-  const puedeVerPrecios = ["admin", "facturacion", "jefatura", "coordinadora", "tesorero"].includes(rol);
+  const puedeVerPrecios = ["admin", "facturacion", "jefatura", "coordinadora", "tesorero", "contador"].includes(rol);
   // Mismo gate que `puedeVer` de GET /reportes/costos-fabricacion (Backend/src/routes/reportes.js).
   const puedeVerGasto = ["admin", "facturacion", "jefatura", "coordinadora"].includes(rol);
   // Mismo gate que `puedeEditar` de Backend/src/routes/ordenesCompra.js (crear, importar y subir el PDF):
