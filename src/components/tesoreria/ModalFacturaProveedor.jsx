@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, uploadAuth } from "../../utils/fetchAuth";
-import { fechaHoyLima } from "../../utils/fecha";
-import { money, round2, nombreEmpresa } from "../../utils/compras";
+import { fechaHoyLima, aInputFecha } from "../../utils/fecha";
+import { money, round2, nombreEmpresa, idDe } from "../../utils/compras";
 import { calcularImpuesto, partes, sugerirImpuesto, diasCredito, sumarDias, diasEntre, CODIGOS_DETRACCION, estadoTcComprobante, tcValido, fechaConsultableTc, TIPOS_COMPROBANTE_COMPRA, creditoFiscalDe, cuentasPara, avisoMoneda, vistaPreviaNota, origenesPosibles, etiquetaComprobante, precargaDesdeSire, admiteRetencionIgv, textoCuenta } from "../../utils/tesoreria";
 import { conBloqueo } from "../../utils/bloqueoApi";
 import { enviarConSobregiro } from "../../utils/sobregiro";
@@ -21,7 +21,20 @@ function desdeOCP(o, fechaEmision) {
   };
 }
 
-export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onClose, onGuardada }) {
+function desdeFactura(f) {
+  return {
+    modo: f.esFleteDe ? "flete" : f.ordenCompraProveedor ? "oc" : "sinOc",
+    ordenCompraProveedor: idDe(f.ordenCompraProveedor), esFleteDe: idDe(f.esFleteDe), proveedor: idDe(f.proveedor),
+    tipoComprobante: f.tipoComprobante, serie: f.serie, numero: f.numero, fechaEmision: aInputFecha(f.fechaEmision),
+    moneda: f.moneda, tipoCambio: String(f.tipoCambio || ""), subtotal: String(f.subtotal), conIgv: f.igv > 0, flete: String(f.flete || 0),
+    condicion: f.condicion, fechaVencimiento: f.fechaVencimiento ? aInputFecha(f.fechaVencimiento) : "", centroCosto: idDe(f.centroCosto),
+    quienDeposita: f.impuesto?.quienDeposita || "nosotros", ticketConRuc: !!f.ticketConRuc, retener4ta: f.impuesto?.tipo === "retencion4ta",
+    documentoOrigen: idDe(f.documentoOrigen),
+  };
+}
+
+// `ver` = comprobante ya registrado: el mismo formulario en solo lectura, con quién registró sus pagos.
+export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos, onClose, onGuardada }) {
   const hoy = fechaHoyLima();
   const [ocps, setOcps] = useState([]);
   const [comprobantes, setComprobantes] = useState([]);
@@ -34,6 +47,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
     ticketConRuc: false, retener4ta: false, yaPagado: false, pagoCuenta: "", pagoMedio: "transferencia", pagoOperacion: "",
     documentoOrigen: "",
     ...(precarga ? precargaDesdeSire(precarga, catalogos.proveedores) : {}),
+    ...(ver ? desdeFactura(ver) : {}),
   }));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -50,19 +64,28 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
   const [empresasOpen, setEmpresasOpen] = useState(false);
   const [empresasNuevas, setEmpresasNuevas] = useState([]);
   const proveedores = [...catalogos.proveedores.filter((p) => !empresasNuevas.some((n) => n._id === p._id)), ...empresasNuevas];
+  const [pagadores, setPagadores] = useState(null);
   useEffect(() => {
+    if (!ver) return;
+    fetchAuth(`/movimientos-tesoreria?documento=${ver._id}`).then(async (r) => {
+      const d = await r.json().catch(() => null);
+      if (r.ok && Array.isArray(d)) setPagadores([...new Set(d.filter((m) => !m.anulado && m.tipo !== "aplicacion" && m.registradoPor).map((m) => m.registradoPor))]);
+    });
+  }, [ver]);
+  useEffect(() => {
+    if (ver) return;
     fetchAuth("/cuentas-tesoreria").then(async (r) => {
       const d = await r.json().catch(() => null);
       if (r.ok && d) setCuentas(d);
       else setError(d?.mensaje || "No se pudieron cargar las cuentas de tesorería (para «Ya se pagó»).");
     });
-  }, []);
+  }, [ver]);
   // TC de un comprobante en USD: el venta SUNAT de la fecha de emisión, pedido al cambiar
   // la fecha o la moneda (solo lectura salvo que la consulta falle).
   const [tcConsulta, setTcConsulta] = useState(null);
   // Las notas (07/08) van al TC de su comprobante: no se consulta SUNAT.
   const notaConTcDeOrigen = form.tipoComprobante === "07" || form.tipoComprobante === "08";
-  const claveTc = form.moneda === "USD" && !notaConTcDeOrigen && fechaConsultableTc(form.fechaEmision) ? form.fechaEmision : null;
+  const claveTc = !ver && form.moneda === "USD" && !notaConTcDeOrigen && fechaConsultableTc(form.fechaEmision) ? form.fechaEmision : null;
   const consultandoTc = claveTc != null && tcConsulta?.clave !== claveTc;
 
   useEffect(() => {
@@ -118,14 +141,14 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
   const elegirImpuesto = (campo) => (e) => setForm((f) => ({ ...f, impuestoManual: true, [campo]: e.target.value }));
 
   const subtotal = round2(form.subtotal || 0);
-  const igv = form.tipoComprobante === "02" || !form.conIgv ? 0 : round2(subtotal * 0.18);
-  const total = round2(subtotal + igv);
+  const igv = ver ? ver.igv : form.tipoComprobante === "02" || !form.conIgv ? 0 : round2(subtotal * 0.18);
+  const total = ver ? ver.total : round2(subtotal + igv);
   const tipoCambio = form.moneda === "USD" ? Number(form.tipoCambio) : 1;
   // Notas (07/08): se ligan a un comprobante vigente del proveedor, del que toman la moneda.
   const esNota = form.tipoComprobante === "07" || form.tipoComprobante === "08";
   const esNC = form.tipoComprobante === "07";
   // Se listan los de ambas monedas: al elegir el origen, la nota toma su moneda.
-  const origenesNota = esNota && form.proveedor
+  const origenesNota = ver ? comprobantes.filter((c) => c._id === form.documentoOrigen) : esNota && form.proveedor
     ? ["PEN", "USD"].flatMap((moneda) => origenesPosibles(comprobantes, { proveedor: form.proveedor, moneda }))
     : [];
   const origen = esNota ? comprobantes.find((c) => c._id === form.documentoOrigen) || null : null;
@@ -139,18 +162,18 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
   const sugerido = sugerirImpuesto({ total, moneda: form.moneda, tipoCambio, hayServicios: form.hayServicios, esAgenteRetencion: catalogos.esAgenteRetencion, noAplicaRetencion: form.noAplicaRetencion, conCreditoFiscal: admiteRetencion });
   // Recibo por honorarios: solo la retención de 4ta, y solo si se marca (decisión del usuario: manual).
   const esRH = form.tipoComprobante === "02";
-  const imp = esNC ? { tipo: "ninguno", codigoSunat: "" } : esRH
+  const imp = ver ? { tipo: ver.impuesto?.tipo || "ninguno", codigoSunat: ver.impuesto?.codigoSunat || "" } : esNC ? { tipo: "ninguno", codigoSunat: "" } : esRH
     ? { tipo: form.retener4ta && total * tipoCambio > 1500 ? "retencion4ta" : "ninguno", codigoSunat: "" }
     : form.impuestoManual ? { tipo: form.impuestoTipo, codigoSunat: form.codigoSunat } : sugerido;
   const ocpElegida = form.ordenCompraProveedor ? ocps.find((o) => o._id === form.ordenCompraProveedor) : null;
   // Por rendición el neto ya lo pagó el trabajador: el comprobante nace pagado y se le devuelve desde la tabla Rendición.
   const porRendicion = ocpElegida?.medioPago === "rendicion";
-  const puedeYaPagado = form.condicion === "contado" && !esNC && !porRendicion;
-  const previaNota = esNC && origen ? vistaPreviaNota({ totalNota: total, saldoOrigen: origen.saldoNeto }) : null;
+  const puedeYaPagado = !ver && form.condicion === "contado" && !esNC && !porRendicion;
+  const previaNota = !ver && esNC && origen ? vistaPreviaNota({ totalNota: total, saldoOrigen: origen.saldoNeto }) : null;
   const cuentasPago = cuentasPara({ cuentas, lado: "compra", concepto: "neto", impuesto: { tipo: imp.tipo }, moneda: form.moneda }).origen
     .filter((c) => ocpElegida?.medioPago !== "caja_chica" || c.cajaChica?.activa);
   const avisoCuentaPago = form.yaPagado ? avisoMoneda(cuentas.find((c) => c._id === form.pagoCuenta), form.moneda) : null;
-  const { tasa, monto } = calcularImpuesto({ ...imp, total, moneda: form.moneda, tipoCambio });
+  const { tasa, monto } = ver ? { tasa: ver.impuesto?.tasa || 0, monto: ver.impuesto?.monto || 0 } : calcularImpuesto({ ...imp, total, moneda: form.moneda, tipoCambio });
   const quienDeposita = imp.tipo === "detraccion" ? form.quienDeposita : "nosotros";
   const resumen = partes({ lado: "compra", total, moneda: form.moneda, tipoCambio, impuesto: { tipo: imp.tipo, monto, quienDeposita } });
   const ocpsConSaldo = ocps.filter((o) => o.saldoPorFacturar > 0.1);
@@ -204,8 +227,17 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4" style={{ zIndex: 50 }}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-4" onChangeCapture={() => setTocado(true)}>
-        <h3 className="text-lg font-bold text-gray-800">Registrar comprobante de compra</h3>
-        <fieldset disabled={!!registrada} className="space-y-4 disabled:opacity-60">
+        <div className="flex items-start justify-between gap-4">
+          <h3 className="text-lg font-bold text-gray-800">{ver ? `Comprobante de compra ${ver.codigo}` : "Registrar comprobante de compra"}</h3>
+          {ver && (
+            <p className="text-xs text-gray-500 text-right">
+              {pagadores?.length ? <>Pagado por: <span className="font-semibold text-gray-700">{pagadores.join(", ")}</span></>
+                : ver.pagadoPorRendicion ? <>Pagado por rendición: <span className="font-semibold text-gray-700">{ver.ordenCompraProveedor?.personaRendicion || "trabajador"}</span></>
+                : pagadores ? "Sin pagos registrados" : ""}
+            </p>
+          )}
+        </div>
+        <fieldset disabled={!!registrada || !!ver} className={`space-y-4 ${registrada ? "opacity-60" : ""}`}>
         <div className="flex gap-4 text-sm">
           {[["oc", "De una OC"], ["sinOc", "Sin OC"], ["flete", "Flete de transportista"]].map(([valor, label]) => (
             <label key={valor} className="flex items-center gap-1.5">
@@ -221,7 +253,9 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
             <label className="text-xs text-gray-500 col-span-3">Orden de compra
               <select value={form.ordenCompraProveedor} onChange={elegirOCP} className={INP}>
                 <option value="">Elegir…</option>
-                {ocpsConSaldo.map((o) => <option key={o._id} value={o._id}>{o.codigo} — {o.proveedorRazonSocial} — por facturar {money(o.saldoPorFacturar, o.moneda)}</option>)}
+                {ver
+                  ? <option value={form.ordenCompraProveedor}>{ver.ordenCompraProveedor?.codigo} — {ver.proveedorRazonSocial}</option>
+                  : ocpsConSaldo.map((o) => <option key={o._id} value={o._id}>{o.codigo} — {o.proveedorRazonSocial} — por facturar {money(o.saldoPorFacturar, o.moneda)}</option>)}
               </select>
             </label>
           )}
@@ -358,11 +392,11 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
               </label>
             )}
           </div>
-          {!esRH && !form.impuestoManual && sugerido.tipo !== "ninguno" && <p className="text-[11px] text-gray-400">Sugerido según el total y el tipo de compra.</p>}
+          {!ver && !esRH && !form.impuestoManual && sugerido.tipo !== "ninguno" && <p className="text-[11px] text-gray-400">Sugerido según el total y el tipo de compra.</p>}
           <div className="flex justify-between text-sm pt-2 border-t border-gray-200">
             <span>Total {money(total, form.moneda)}</span>
             <span>Impuesto {money(monto)} ({Math.round(tasa * 100)} %)</span>
-            <span className="font-bold text-purple-700">Neto a pagar {money(resumen.neto, form.moneda)}</span>
+            <span className="font-bold text-purple-700">Neto a pagar {money(ver ? ver.netoAPagar : resumen.neto, form.moneda)}</span>
           </div>
         </div>
 
@@ -404,18 +438,22 @@ export default function ModalFacturaProveedor({ ocpId, precarga, catalogos, onCl
             La factura {registrada.codigo} ({registrada.serie}-{registrada.numero}) quedó registrada, pero el PDF no se subió. Elige de nuevo el archivo y reintenta, o termina sin PDF.
           </p>
         )}
-        <label className="text-xs text-gray-500 block">PDF de la factura (opcional)
-          <input type="file" accept="application/pdf,image/*" onChange={(e) => setArchivo(e.target.files?.[0] || null)} className="block mt-1 text-sm" />
-        </label>
+        {!ver && (
+          <label className="text-xs text-gray-500 block">PDF de la factura (opcional)
+            <input type="file" accept="application/pdf,image/*" onChange={(e) => setArchivo(e.target.files?.[0] || null)} className="block mt-1 text-sm" />
+          </label>
+        )}
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
-          {registrada
+          {ver
+            ? <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cerrar</button>
+            : registrada
             ? <button onClick={() => onGuardada(registrada)} disabled={guardando} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Terminar sin PDF</button>
             : <button onClick={cancelar} disabled={guardando} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cancelar</button>}
-          <button onClick={guardar} disabled={guardando || !(subtotal > 0) || (registrada && !archivo) || (!registrada && form.moneda === "USD" && (consultandoTc || !tcValido(form.tipoCambio))) || (!registrada && puedeYaPagado && form.yaPagado && !form.pagoCuenta) || (!registrada && esNota && !form.documentoOrigen)}
+          {!ver && <button onClick={guardar} disabled={guardando || !(subtotal > 0) || (registrada && !archivo) || (!registrada && form.moneda === "USD" && (consultandoTc || !tcValido(form.tipoCambio))) || (!registrada && puedeYaPagado && form.yaPagado && !form.pagoCuenta) || (!registrada && esNota && !form.documentoOrigen)}
             className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50">
             {guardando ? "Guardando…" : registrada ? "Reintentar subir PDF" : "Registrar comprobante"}
-          </button>
+          </button>}
         </div>
       </div>
       {dialogo}

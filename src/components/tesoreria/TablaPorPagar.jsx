@@ -10,6 +10,7 @@ import ModalMovimiento from "./ModalMovimiento";
 import ModalAplicarNota from "./ModalAplicarNota";
 import ModalArchivosPago from "./ModalArchivosPago";
 import ModalDevolucionRendicion, { ModalVoucherDevolucion } from "./ModalDevolucionRendicion";
+import DetalleOCP from "../compras/DetalleOCP";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -33,6 +34,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
   const [estadoDev, setEstadoDev] = useState("pendiente");
   const [devolviendo, setDevolviendo] = useState(null);
   const [voucherDe, setVoucherDe] = useState(null);
+  const [viendoOcp, setViendoOcp] = useState(null);
   const [voucherCambio, setVoucherCambio] = useState(false);
   const [filtros, setFiltros] = useState(FILTROS_TESORERIA);
   const [pagando, setPagando] = useState(null);
@@ -195,6 +197,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                             <button key={f._id} onClick={() => setArchivosDe(f)} title="Ver archivos del comprobante"
                               className="text-xs bg-gray-100 hover:bg-gray-200 rounded px-1.5 py-0.5 whitespace-nowrap">{f.serie}-{f.numero}</button>
                           ))}
+                          <button onClick={() => setViendoOcp(o._id)} className="text-xs text-gray-600 hover:text-gray-800">Ver</button>
                           {o.saldoPorFacturar > 0.1 && <button onClick={() => onRegistrarFactura({ ocpId: o._id })} className="text-xs text-purple-600 hover:text-purple-800 whitespace-nowrap">+ Registrar comprobante</button>}
                         </div>
                       </td>
@@ -245,7 +248,8 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                       <td className="px-3 py-2 tabular-nums">{money(o.saldoNeto, o.moneda)}</td>
                       <td className="px-3 py-2 tabular-nums">{money(o.saldoImpuesto)}</td>
                       <td className={`px-3 py-2 ${COLOR_VENC[sem] || "text-gray-400"}`}>{fecha(o.proximoVencimiento)}</td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
+                        <button onClick={() => setViendoOcp(o._id)} className="text-xs text-gray-600 hover:text-gray-800">Ver</button>
                         {o.saldoPorFacturar > 0.1 && <button onClick={() => onRegistrarFactura({ ocpId: o._id })} className="text-xs text-purple-600 hover:text-purple-800">+ Registrar comprobante</button>}
                       </td>
                     </tr>
@@ -297,6 +301,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                         {f.aplicadoNC > 0.009 && <span className="block text-[11px] text-gray-400">NC aplicadas {money(f.aplicadoNC, f.moneda)}</span>}
                       </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
+                        <button onClick={() => onRegistrarFactura({ ver: f })} className="text-xs text-gray-600 hover:text-gray-800">Ver</button>
                         <button onClick={() => setArchivosDe(f)} className="text-xs text-gray-600 hover:text-gray-800">Archivos{f.archivos?.length ? ` (${f.archivos.length})` : ""}</button>
                         {pendiente && <button onClick={() => setPagando(f)} disabled={recargando} className="text-xs text-purple-600 hover:text-purple-800 disabled:opacity-40">Registrar pago</button>}
                         {f.tipoComprobante === "07" && f.saldoAFavor > 0.009 && <button onClick={() => setAplicando(f)} className="text-xs text-green-700 hover:text-green-900">Aplicar a…</button>}
@@ -342,6 +347,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
         <ModalVoucherDevolucion ocp={voucherDe} onCambio={() => setVoucherCambio(true)}
           onClose={() => { setVoucherDe(null); if (voucherCambio) { setVoucherCambio(false); recargar(); } }} />
       )}
+      {viendoOcp && <DetalleOCP ocpId={viendoOcp} onClose={() => setViendoOcp(null)} onCambio={recargar} />}
       {archivosDe && (
         <ModalArchivosPago factura={archivosDe} onCambio={() => setArchivosCambiaron(true)}
           onClose={() => { setArchivosDe(null); if (archivosCambiaron) { setArchivosCambiaron(false); recargar(); } }} />

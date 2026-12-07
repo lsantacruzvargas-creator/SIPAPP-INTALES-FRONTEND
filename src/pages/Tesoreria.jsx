@@ -79,7 +79,7 @@ export default function Tesoreria() {
       {tab === "diferencia-cambio" && <PanelDiferenciaCambio />}
       {tab === "configuracion" && puedeConfigurar && <PanelConfiguracion onCambio={cargarCatalogos} />}
       {modalFactura && (
-        <ModalFacturaProveedor ocpId={modalFactura.ocpId} precarga={modalFactura.precarga} catalogos={catalogos}
+        <ModalFacturaProveedor ocpId={modalFactura.ocpId} precarga={modalFactura.precarga} ver={modalFactura.ver} catalogos={catalogos}
           onClose={() => setModalFactura(null)} onGuardada={facturaGuardada} />
       )}
     </div>
