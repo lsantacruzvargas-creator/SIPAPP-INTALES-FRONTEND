@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { fetchAuth } from "../../utils/fetchAuth";
+import { fetchAuth, getUsuario } from "../../utils/fetchAuth";
 import { formatearFecha } from "../../utils/fecha";
 import { money, idDe, etiquetaMedioPago, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
@@ -17,8 +17,12 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
   // null = sin cambios; string = forma de pago sin guardar.
   const [forma, setForma] = useState(null);
   const [errorForma, setErrorForma] = useState("");
+  // null = sin editar; { [itemId]: texto } = precios unitarios en edición (solo admin).
+  const [precios, setPrecios] = useState(null);
+  const [errorPrecios, setErrorPrecios] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const esAdmin = getUsuario()?.rol === "admin";
 
   useEffect(() => {
     fetchAuth(`/ordenes-compra-proveedor/${ocpId}`).then(async (r) => { if (r.ok) setOcp(await r.json()); });
@@ -85,7 +89,35 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
     }
   };
 
+  const guardarPrecios = async () => {
+    const items = ocp.items.map((it) => ({ itemId: it._id, precioUnitario: Number(precios[it._id]) }));
+    if (ocp.items.some((it) => String(precios[it._id]).trim() === "") || items.some((i) => !Number.isFinite(i.precioUnitario) || i.precioUnitario < 0)) {
+      return setErrorPrecios("Indica un precio unitario válido en cada ítem.");
+    }
+    const cambiados = items.filter((i, k) => i.precioUnitario !== ocp.items[k].precioUnitario);
+    if (!cambiados.length) return setPrecios(null);
+    setGuardando(true);
+    setErrorPrecios("");
+    try {
+      const r = await conBloqueo("ordenCompraProveedor", ocp._id, (h) => fetchAuth(`/ordenes-compra-proveedor/${ocp._id}/precios`, {
+        headers: h, method: "PATCH", body: JSON.stringify({ items: cambiados }),
+      }));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErrorPrecios(d.mensaje || "No se pudieron cambiar los precios."); return; }
+      setOcp(d);
+      setPrecios(null);
+      onCambio?.();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const m = (v) => money(v, ocp.moneda);
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const subtotalDe = (it) => (precios ? r2(it.cantidad * (Number(precios[it._id]) || 0)) : it.subtotal);
+  const subtotalVista = precios ? r2(ocp.items.reduce((s, it) => s + subtotalDe(it), 0)) : ocp.subtotal;
+  const igvVista = precios ? (ocp.afectoIgv ? r2(subtotalVista * 0.18) : 0) : ocp.igv;
+  const totalVista = precios ? r2(subtotalVista + igvVista) : ocp.total;
   const esGanador = (p) => idDe(p.empresa) === idDe(ocp.proveedor);
   // POST de archivos devuelve la licitación entera; acá solo interesan sus proveedores.
   const actualizarLicitacion = (lic) => setOcp((o) => ({ ...o, licitacion: { ...o.licitacion, proveedores: lic.proveedores } }));
@@ -185,19 +217,47 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
                   <td className="py-1.5 text-xs text-gray-500">{it.centroCosto?.nombre || "—"}</td>
                   <td className="py-1.5 text-xs font-mono text-gray-500">{it.ordenTrabajo?.numeroOT || it.ordenTrabajo?.codigo || "Manual"} · {it.scCodigo}</td>
                   <td className="py-1.5 text-right">{it.cantidad} {it.unidad}</td>
-                  <td className="py-1.5 text-right">{m(it.precioUnitario)}</td>
-                  <td className="py-1.5 text-right">{m(it.subtotal)}</td>
+                  <td className="py-1.5 text-right">
+                    {precios ? (
+                      <input type="number" min="0" step="any" value={precios[it._id]} disabled={guardando}
+                        onChange={(e) => { setErrorPrecios(""); setPrecios({ ...precios, [it._id]: e.target.value }); }}
+                        className="w-28 border border-gray-300 rounded-lg px-2 py-0.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-purple-300" />
+                    ) : m(it.precioUnitario)}
+                  </td>
+                  <td className="py-1.5 text-right">{m(subtotalDe(it))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="flex justify-end">
+          <div className="flex justify-between items-start gap-4">
+            <div className="space-y-1">
+              {esAdmin && !ocp.anulada && (precios ? (
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={guardarPrecios} disabled={guardando} className="text-xs bg-purple-600 text-white px-3 py-1 rounded-lg hover:bg-purple-700 disabled:opacity-50">{guardando ? "Guardando…" : "Guardar precios"}</button>
+                  <button type="button" onClick={() => { setPrecios(null); setErrorPrecios(""); }} disabled={guardando} className="text-xs border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setPrecios(Object.fromEntries(ocp.items.map((it) => [it._id, String(it.precioUnitario)])))}
+                  className="text-xs text-purple-600 hover:underline">Editar precios</button>
+              ))}
+              {errorPrecios && <p className="text-xs text-red-500">{errorPrecios}</p>}
+            </div>
             <dl className="text-sm grid grid-cols-2 gap-x-6 gap-y-0.5">
-              <dt className="text-gray-500">Subtotal</dt><dd className="text-right">{m(ocp.subtotal)}</dd>
-              <dt className="text-gray-500">{ocp.afectoIgv ? "IGV 18%" : "No afecto"}</dt><dd className="text-right">{m(ocp.igv)}</dd>
-              <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{m(ocp.total)}</dd>
+              <dt className="text-gray-500">Subtotal</dt><dd className="text-right">{m(subtotalVista)}</dd>
+              <dt className="text-gray-500">{ocp.afectoIgv ? "IGV 18%" : "No afecto"}</dt><dd className="text-right">{m(igvVista)}</dd>
+              <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{m(totalVista)}</dd>
             </dl>
           </div>
+          {(ocp.cambiosPrecio || []).length > 0 && (
+            <div className="text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2 space-y-1">
+              {ocp.cambiosPrecio.map((c, i) => (
+                <div key={i}>
+                  <p className="font-semibold">Precios cambiados el {formatearFecha(c.fecha)} por {c.usuario}</p>
+                  {c.items.map((x, k) => <p key={k}>{x.descripcion}: {m(x.anterior)} → {m(x.nuevo)}</p>)}
+                </div>
+              ))}
+            </div>
+          )}
           {obs === null ? (
             <div className="flex items-start gap-3 text-sm text-gray-600">
               <p className="flex-1 whitespace-pre-line"><span className="font-semibold">Observaciones:</span> {ocp.observaciones || <span className="text-gray-400">—</span>}</p>

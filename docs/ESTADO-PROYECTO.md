@@ -133,6 +133,20 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Hecho (2026-12-10, sin commit) — Editar precios unitarios de una OC a proveedor ya emitida (solo admin)**
+(pedido del usuario; caso OCP-0014, ya recepcionada, que no se podía anular para relicitar.)
+- `PATCH /ordenes-compra-proveedor/:id/precios` (`soloAdmin` + bloqueo de edición, en transacción): body
+  `{ items: [{ itemId, precioUnitario }] }`. Recalcula subtotal de ítem, subtotal/IGV/total, el unitario del origen
+  (`actualizarPrecioOrigen` en `utils/compras.js`: `montoUnitario` del RQ o `costo` del servicio) y llama a
+  `sincronizarOCP` (saldo por facturar y estado de pago). Permitido aunque esté recepcionada.
+- Candados (decisión del usuario: solo admin; el resto es criterio de Claude, por confirmar): no con OCP anulada; el
+  nuevo subtotal no puede quedar por debajo de lo ya facturado (tolerancia 0.1, la de `POST /facturas-proveedor`); no
+  si la rendición ya se devolvió (la devolución salió por el total de la OC).
+- Rastro: `OrdenCompraProveedor.cambiosPrecio[] { fecha, usuario, items[{ descripcion, anterior, nuevo }] }`; la
+  licitación conserva lo cotizado. El detalle (`DetalleOCP.jsx`) muestra «Editar precios» al admin y el historial.
+- Tests: `facturasProveedor.test.js` (2) y `rendicionesCompra.test.js` (1).
+- No portado a `SIPAPP-INTALES`, `-conta-percepcion` ni `-venta-compra-contaConcar` (tienen la misma OCP).
+
 **Pendiente (2026-11-30) — Por decidir: factura con comprobante EN_PROCESO aparece en Tesorería › Por cobrar**
 (caso real en producción: F001-1, CRECIMIENTO COMERCIAL INTELIGENTE E.I.R.L., US$ 826.00, ticket `202622704257242`.)
 - **Qué pasó:** el envío falló con `0154` «el proveedor no está autorizado a emitir comprobantes» (PSE 20600337832 sin
