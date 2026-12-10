@@ -133,7 +133,31 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
-**Hecho (2026-12-10, sin commit) — Editar precios unitarios de una OC a proveedor ya emitida (solo admin)**
+**Hecho (2026-12-10, sin commit) — Un comprobante de compra para varias OC a proveedor**
+(pedido del usuario: los proveedores emiten una sola factura por varias OCP y el sistema la rechazaba por duplicada.)
+- Decisión del usuario: NO se quita el control de comprobante duplicado (índice único proveedor-tipo-serie-número); el
+  comprobante se registra **una sola vez** y se reparte. Descartado permitir la misma serie-número en varios registros:
+  rompe la conciliación SIRE (indexa por serie-número), duplica filas del registro de compras, asientos y pagos.
+- `FacturaProveedor.repartoOCP[] { ordenCompraProveedor, subtotal, flete }` (base sin IGV de cada OCP; suman el
+  subtotal). Vacío si es de una sola OCP; `ordenCompraProveedor` es siempre la primera. Sin migración: los
+  comprobantes anteriores se leen con `partesOCP()` (`utils/comprobantesCompra.js`: `partesOCP`, `parteDeOCP`,
+  `pesoEnOCP`, `filtroDeOCP`). **Toda consulta de comprobantes por OCP debe usar `filtroDeOCP`**, no
+  `{ ordenCompraProveedor: id }`.
+- `POST /facturas-proveedor` acepta `ordenesCompra: [{ ordenCompraProveedor, subtotal, flete }]`. Reglas (criterio de
+  Claude, por confirmar): mismas proveedor, moneda y medio de pago; sin repetir OCP; la suma = subtotal; el tope de lo
+  pendiente de facturar se valida por OCP; el flete de cada fila va solo a las líneas de esa OCP; no aplica a notas ni
+  a flete de transportista.
+- Adaptado: `sincronizarOCP`/`facturadoDeOCP`/`sincronizarOCPsDe`/`aplicarFlete` (`saldosTesoreria.js`),
+  `estadosPagoOCP` y alertas de pago (un array por comprobante), Por pagar (cada OCP ve su fracción del saldo), costo
+  por OT (NC/ND prorrateadas por la fracción), proyección de pagos (códigos de todas las OCP), anular OCP, cambiar
+  medio de pago y cambiar precios. Libros, SIRE, asiento, detracción y pago no cambian: siguen viendo un comprobante.
+- Frontend: `ModalFacturaProveedor.jsx` («+ Agregar otra orden de compra de este proveedor a la misma factura», una
+  fila por OCP con monto y flete) y `TablaPorPagar.jsx` (`codigosOCP`/`esDeOCP` en `utils/compras.js`).
+- Comprobantes ya registrados contra una sola OCP por su parte: anular y volver a registrar con el total real
+  repartido (no hay edición de comprobantes). Si aparecen varios ya pagados, evaluar una acción «Ampliar a otras OCP».
+- Tests: `comprobanteVariasOCP.test.js` (7). No probado en la app corriendo.
+
+**Hecho (2026-12-10, backend `934aeff`, frontend `3d8d746e`) — Editar precios unitarios de una OC a proveedor ya emitida (solo admin)**
 (pedido del usuario; caso OCP-0014, ya recepcionada, que no se podía anular para relicitar.)
 - `PATCH /ordenes-compra-proveedor/:id/precios` (`soloAdmin` + bloqueo de edición, en transacción): body
   `{ items: [{ itemId, precioUnitario }] }`. Recalcula subtotal de ítem, subtotal/IGV/total, el unitario del origen

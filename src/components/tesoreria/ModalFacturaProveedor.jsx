@@ -30,8 +30,11 @@ function desdeFactura(f) {
     condicion: f.condicion, fechaVencimiento: f.fechaVencimiento ? aInputFecha(f.fechaVencimiento) : "", centroCosto: idDe(f.centroCosto),
     quienDeposita: f.impuesto?.quienDeposita || "nosotros", ticketConRuc: !!f.ticketConRuc, retener4ta: f.impuesto?.tipo === "retencion4ta",
     documentoOrigen: idDe(f.documentoOrigen),
+    reparto: (f.repartoOCP || []).map((p) => ({ ocp: idDe(p.ordenCompraProveedor), codigo: p.ordenCompraProveedor?.codigo || "", subtotal: String(p.subtotal), flete: String(p.flete || 0) })),
   };
 }
+
+const medioDe = (o) => o?.medioPago || "deposito";
 
 // `ver` = comprobante ya registrado: el mismo formulario en solo lectura, con quién registró sus pagos.
 export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos, onClose, onGuardada }) {
@@ -46,6 +49,8 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
     impuestoManual: false, impuestoTipo: "ninguno", codigoSunat: "", quienDeposita: "nosotros", noAplicaRetencion: false,
     ticketConRuc: false, retener4ta: false, yaPagado: false, pagoCuenta: "", pagoMedio: "transferencia", pagoOperacion: "",
     documentoOrigen: "",
+    // Factura que cubre varias OC del proveedor: una fila por OC con su monto. Vacío = una sola OC.
+    reparto: [],
     ...(precarga ? precargaDesdeSire(precarga, catalogos.proveedores) : {}),
     ...(ver ? desdeFactura(ver) : {}),
   }));
@@ -126,6 +131,27 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
     const o = ocps.find((x) => x._id === e.target.value);
     setForm((f) => (o ? { ...f, ...desdeOCP(o, f.fechaEmision) } : { ...f, ordenCompraProveedor: "" }));
   };
+  const multi = form.modo === "oc" && form.reparto.length > 1;
+  const agregarOcp = () => setForm((f) => ({
+    ...f,
+    reparto: [...(f.reparto.length ? f.reparto : [{ ocp: f.ordenCompraProveedor, subtotal: f.subtotal, flete: f.flete }]), { ocp: "", subtotal: "", flete: "0" }],
+  }));
+  const cambiarFila = (i, campo) => (e) => {
+    const v = e.target.value;
+    setForm((f) => ({
+      ...f,
+      reparto: f.reparto.map((p, k) => (k !== i ? p
+        : campo === "ocp" ? { ...p, ocp: v, subtotal: String(ocps.find((o) => o._id === v)?.saldoPorFacturar ?? "") } : { ...p, [campo]: v })),
+    }));
+  };
+  // Al quedar una sola fila la factura vuelve a ser de una OC, con el monto de esa fila.
+  const quitarFila = (i) => () => {
+    setTocado(true);
+    setForm((f) => {
+      const reparto = f.reparto.filter((_, k) => k !== i);
+      return reparto.length > 1 ? { ...f, reparto } : { ...f, reparto: [], subtotal: reparto[0].subtotal, flete: reparto[0].flete };
+    });
+  };
   // El plazo de crédito se conserva: mover la emisión mueve el vencimiento.
   const cambiarEmision = (e) => {
     const fechaEmision = e.target.value;
@@ -140,7 +166,9 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
   };
   const elegirImpuesto = (campo) => (e) => setForm((f) => ({ ...f, impuestoManual: true, [campo]: e.target.value }));
 
-  const subtotal = round2(form.subtotal || 0);
+  const subtotal = multi ? round2(form.reparto.reduce((s, p) => s + (Number(p.subtotal) || 0), 0)) : round2(form.subtotal || 0);
+  const fleteTotal = multi ? round2(form.reparto.reduce((s, p) => s + (Number(p.flete) || 0), 0)) : Number(form.flete) || 0;
+  const repartoIncompleto = multi && form.reparto.some((p) => !p.ocp || !(Number(p.subtotal) > 0));
   const igv = ver ? ver.igv : form.tipoComprobante === "02" || !form.conIgv ? 0 : round2(subtotal * 0.18);
   const total = ver ? ver.total : round2(subtotal + igv);
   const tipoCambio = form.moneda === "USD" ? Number(form.tipoCambio) : 1;
@@ -159,7 +187,8 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
   const ticketConRuc = form.tipoComprobante === "12" && form.ticketConRuc;
   const conCreditoFiscal = creditoFiscalDe({ tipoComprobante: form.tipoComprobante, igv, ticketConRuc, origen });
   const admiteRetencion = admiteRetencionIgv({ tipoComprobante: form.tipoComprobante, igv, ticketConRuc, origen });
-  const sugerido = sugerirImpuesto({ total, moneda: form.moneda, tipoCambio, hayServicios: form.hayServicios, esAgenteRetencion: catalogos.esAgenteRetencion, noAplicaRetencion: form.noAplicaRetencion, conCreditoFiscal: admiteRetencion });
+  const hayServicios = form.hayServicios || (multi && form.reparto.some((p) => ocps.find((o) => o._id === p.ocp)?.hayServicios));
+  const sugerido = sugerirImpuesto({ total, moneda: form.moneda, tipoCambio, hayServicios, esAgenteRetencion: catalogos.esAgenteRetencion, noAplicaRetencion: form.noAplicaRetencion, conCreditoFiscal: admiteRetencion });
   // Recibo por honorarios: solo la retención de 4ta, y solo si se marca (decisión del usuario: manual).
   const esRH = form.tipoComprobante === "02";
   const imp = ver ? { tipo: ver.impuesto?.tipo || "ninguno", codigoSunat: ver.impuesto?.codigoSunat || "" } : esNC ? { tipo: "ninguno", codigoSunat: "" } : esRH
@@ -177,6 +206,11 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
   const quienDeposita = imp.tipo === "detraccion" ? form.quienDeposita : "nosotros";
   const resumen = partes({ lado: "compra", total, moneda: form.moneda, tipoCambio, impuesto: { tipo: imp.tipo, monto, quienDeposita } });
   const ocpsConSaldo = ocps.filter((o) => o.saldoPorFacturar > 0.1);
+  // Otras OC que pueden ir en la misma factura: mismo proveedor, moneda y medio de pago que la primera.
+  const candidatas = (fila) => (!ocpElegida ? [] : ocpsConSaldo.filter((o) => String(o.proveedor) === String(ocpElegida.proveedor)
+    && o.moneda === ocpElegida.moneda && medioDe(o) === medioDe(ocpElegida)
+    && o._id !== ocpElegida._id && !form.reparto.some((p) => p !== fila && p.ocp === o._id)));
+  const opcionesFila = (fila, i) => (ver ? [{ _id: fila.ocp, codigo: fila.codigo }] : i === 0 ? [ocpElegida].filter(Boolean) : candidatas(fila));
 
   const subirPdf = async (fp) => {
     try {
@@ -199,7 +233,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
       if (registrada) return await subirPdf(registrada);
       const body = {
         tipoComprobante: form.tipoComprobante, serie: form.serie, numero: form.numero, fechaEmision: form.fechaEmision,
-        moneda: form.moneda, tipoCambio, subtotal, igv, flete: Number(form.flete) || 0,
+        moneda: form.moneda, tipoCambio, subtotal, igv, flete: fleteTotal,
         condicion: form.condicion, fechaVencimiento: form.fechaVencimiento,
         impuesto: { tipo: imp.tipo, codigoSunat: imp.codigoSunat, quienDeposita },
         ticketConRuc,
@@ -208,6 +242,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
       if (puedeYaPagado && form.yaPagado) body.pago = { cuenta: form.pagoCuenta, medio: form.pagoMedio, numeroOperacion: form.pagoOperacion };
       if (form.modo === "oc") body.ordenCompraProveedor = form.ordenCompraProveedor;
       else body.proveedor = form.proveedor;
+      if (multi) body.ordenesCompra = form.reparto.map((p) => ({ ordenCompraProveedor: p.ocp, subtotal: round2(p.subtotal), flete: round2(p.flete || 0) }));
       if (form.modo === "flete") body.esFleteDe = form.esFleteDe;
       if (form.modo === "sinOc") body.centroCosto = form.centroCosto;
       // "Ya se pagó" desde un banco sin saldo: el reintento confirma el sobregiro en la raíz del body.
@@ -241,7 +276,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
         <div className="flex gap-4 text-sm">
           {[["oc", "De una OC"], ["sinOc", "Sin OC"], ["flete", "Flete de transportista"]].map(([valor, label]) => (
             <label key={valor} className="flex items-center gap-1.5">
-              <input type="radio" checked={form.modo === valor} onChange={() => setForm((f) => ({ ...f, modo: valor, hayServicios: valor === "oc" && f.hayServicios }))} />{label}
+              <input type="radio" checked={form.modo === valor} onChange={() => setForm((f) => ({ ...f, modo: valor, reparto: valor === "oc" ? f.reparto : [], hayServicios: valor === "oc" && f.hayServicios }))} />{label}
             </label>
           ))}
         </div>
@@ -249,7 +284,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
           <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">El RUC {precarga.rucContraparte} no está registrado en Empresas: regístralo como proveedor primero.</p>
         )}
         <div className="grid grid-cols-3 gap-3">
-          {form.modo === "oc" && (
+          {form.modo === "oc" && !multi && (
             <label className="text-xs text-gray-500 col-span-3">Orden de compra
               <select value={form.ordenCompraProveedor} onChange={elegirOCP} className={INP}>
                 <option value="">Elegir…</option>
@@ -258,6 +293,35 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
                   : ocpsConSaldo.map((o) => <option key={o._id} value={o._id}>{o.codigo} — {o.proveedorRazonSocial} — por facturar {money(o.saldoPorFacturar, o.moneda)}</option>)}
               </select>
             </label>
+          )}
+          {form.modo === "oc" && multi && (
+            <div className="col-span-3 space-y-2">
+              <p className="text-xs text-gray-500">Órdenes de compra de esta factura{ver ? "" : ` — ${ocpElegida?.proveedorRazonSocial || ""}`}</p>
+              {form.reparto.map((p, i) => (
+                <div key={i} className="grid grid-cols-12 gap-2 items-end">
+                  <label className="text-xs text-gray-500 col-span-5">{i === 0 && "Orden de compra"}
+                    <select value={p.ocp} disabled={i === 0} onChange={cambiarFila(i, "ocp")} className={INP}>
+                      <option value="">Elegir…</option>
+                      {opcionesFila(p, i).map((o) => (
+                        <option key={o._id} value={o._id}>{o.codigo}{o.saldoPorFacturar != null ? ` — por facturar ${money(o.saldoPorFacturar, o.moneda)}` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs text-gray-500 col-span-3">{i === 0 && "Monto (sin IGV)"}
+                    <input type="number" step="0.01" min="0" value={p.subtotal} onChange={cambiarFila(i, "subtotal")} className={INP} />
+                  </label>
+                  <label className="text-xs text-gray-500 col-span-3">{i === 0 && "Flete incluido (sin IGV)"}
+                    <input type="number" step="0.01" min="0" value={p.flete} onChange={cambiarFila(i, "flete")} className={INP} />
+                  </label>
+                  {!ver && i > 0 && <button type="button" onClick={quitarFila(i)} className="col-span-1 text-xs text-red-500 hover:text-red-700 pb-2.5">Quitar</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          {form.modo === "oc" && !ver && ocpElegida && !form.reparto.some((p) => !p.ocp) && candidatas(null).length > 0 && (
+            <button type="button" onClick={agregarOcp} className="col-span-3 text-xs text-purple-600 hover:underline text-left">
+              + Agregar otra orden de compra de este proveedor a la misma factura
+            </button>
           )}
           {form.modo === "flete" && (
             <label className="text-xs text-gray-500 col-span-3">Flete de la OC
@@ -335,8 +399,11 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
               )}
             </label>
           )}
-          <label className="text-xs text-gray-500">Subtotal (sin IGV)<input type="number" step="0.01" min="0" value={form.subtotal} onChange={set("subtotal")} className={INP} /></label>
-          {form.modo !== "flete" && (
+          <label className="text-xs text-gray-500">Subtotal (sin IGV)
+            <input type="number" step="0.01" min="0" value={multi ? subtotal : form.subtotal} onChange={set("subtotal")} readOnly={multi} className={`${INP} ${multi ? "bg-gray-50 text-gray-600" : ""}`} />
+            {multi && <span className="block mt-1 text-[11px] text-gray-400">Suma de las órdenes de compra</span>}
+          </label>
+          {form.modo !== "flete" && !multi && (
             <label className="text-xs text-gray-500">Flete incluido (sin IGV)<input type="number" step="0.01" min="0" value={form.flete} onChange={set("flete")} className={INP} /></label>
           )}
           <label className="text-xs text-gray-500 flex items-end gap-1.5 pb-2">
@@ -450,7 +517,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
             : registrada
             ? <button onClick={() => onGuardada(registrada)} disabled={guardando} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Terminar sin PDF</button>
             : <button onClick={cancelar} disabled={guardando} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cancelar</button>}
-          {!ver && <button onClick={guardar} disabled={guardando || !(subtotal > 0) || (registrada && !archivo) || (!registrada && form.moneda === "USD" && (consultandoTc || !tcValido(form.tipoCambio))) || (!registrada && puedeYaPagado && form.yaPagado && !form.pagoCuenta) || (!registrada && esNota && !form.documentoOrigen)}
+          {!ver && <button onClick={guardar} disabled={guardando || !(subtotal > 0) || (!registrada && repartoIncompleto) || (registrada && !archivo) || (!registrada && form.moneda === "USD" && (consultandoTc || !tcValido(form.tipoCambio))) || (!registrada && puedeYaPagado && form.yaPagado && !form.pagoCuenta) || (!registrada && esNota && !form.documentoOrigen)}
             className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50">
             {guardando ? "Guardando…" : registrada ? "Reintentar subir PDF" : "Registrar comprobante"}
           </button>}

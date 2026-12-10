@@ -103,3 +103,8 @@ export const etiquetaMedioPago = (o) => {
   const label = MEDIOS_PAGO_OCP.find(([v]) => v === medio)?.[1] || medio;
   return medio === "rendicion" && o.personaRendicion ? `${label} · ${o.personaRendicion}` : label;
 };
+
+// Un comprobante de compra puede cubrir varias OCP (repartoOCP); con una sola, ordenCompraProveedor.
+export const ocpsDeComprobante = (f) => (f.repartoOCP?.length ? f.repartoOCP.map((p) => p.ordenCompraProveedor) : f.ordenCompraProveedor ? [f.ordenCompraProveedor] : []);
+export const codigosOCP = (f) => ocpsDeComprobante(f).map((o) => o?.codigo).filter(Boolean).join(", ");
+export const esDeOCP = (f, ocpId) => ocpsDeComprobante(f).some((o) => idDe(o) === String(ocpId));

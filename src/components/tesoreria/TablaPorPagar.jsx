@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { formatearFecha, fechaHoyLima } from "../../utils/fecha";
-import { money, etiquetaMedioPago } from "../../utils/compras";
+import { money, etiquetaMedioPago, codigosOCP, esDeOCP } from "../../utils/compras";
 import { FILTROS_TESORERIA, filtrarFacturas, semaforo, etiquetaImpuesto, etiquetaComprobante, creditoFiscalDe } from "../../utils/tesoreria";
 import { sumarPorMoneda, textoMontos, exportarHoja, filasSubtotal } from "../../utils/exportarTabla";
 import TablaScroll from "../TablaScroll";
@@ -70,7 +70,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
   const busca = (texto) => !filtros.tercero || texto.toLowerCase().includes(filtros.tercero.toLowerCase());
   const ocps = datos.ocps.filter((o) => delMedio(medioOcp(o)) && busca(`${o.proveedorRazonSocial} ${o.proveedorRuc} ${o.personaRendicion || ""}`));
   const rendiciones = medio !== "rendicion" ? [] : ocps.filter((o) => !estadoDev || (estadoDev === "pendiente" ? !o.devolucion : !!o.devolucion));
-  const comprobantesDe = (o) => datos.facturas.filter((f) => String(f.ordenCompraProveedor?._id || f.ordenCompraProveedor) === String(o._id));
+  const comprobantesDe = (o) => datos.facturas.filter((f) => esDeOCP(f, o._id));
   const pendienteDev = sumarPorMoneda(rendiciones.filter((o) => !o.devolucion), (o) => o.total, (o) => o.moneda);
 
   const monedaOc = (o) => o.moneda;
@@ -107,7 +107,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
     })), filasSubtotal("OC", { TOTAL: subOc.total, FACTURADO: subOc.facturado, "POR FACTURAR": subOc.porFacturar, "SALDO NETO": subOc.saldoNeto, "SALDO IMPUESTO": subOc.saldoImpuesto }))
     : exportarHoja("por-pagar-facturas.xlsx", "Por factura", facturas.map((f) => ({
       FP: f.codigo, COMPROBANTE: etiquetaComprobante(f), "CRÉDITO FISCAL": creditoFiscalDe(f) ? "Sí" : "No", PROVEEDOR: f.proveedorRazonSocial,
-      OC: f.ordenCompraProveedor?.codigo || "", "EMISIÓN": fecha(f.fechaEmision), VENCE: fecha(f.fechaVencimiento),
+      OC: codigosOCP(f), "EMISIÓN": fecha(f.fechaEmision), VENCE: fecha(f.fechaVencimiento),
       MONEDA: f.moneda, TOTAL: f.total, IMPUESTO: hayImpFp(f) ? f.impuesto.monto : 0, NETO: f.netoAPagar,
       "SALDO NETO": f.saldoNeto, "SALDO IMPUESTO": f.saldoImpuesto,
     })), filasSubtotal("FP", { TOTAL: subFp.total, IMPUESTO: subFp.impuesto, NETO: subFp.neto, "SALDO NETO": subFp.saldoNeto, "SALDO IMPUESTO": subFp.saldoImpuesto })));
@@ -286,7 +286,7 @@ export default function TablaPorPagar({ recarga, onRegistrarFactura }) {
                       <td className="px-3 py-2 font-medium whitespace-nowrap">{f.codigo}</td>
                       <td className="px-3 py-2 min-w-40"><Comprobante texto={etiquetaComprobante(f)} /></td>
                       <td className="px-3 py-2 min-w-60">{f.proveedorRazonSocial}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{f.ordenCompraProveedor?.codigo || (f.esFleteDe ? `Flete ${f.esFleteDe.codigo || ""}` : "—")}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{codigosOCP(f) || (f.esFleteDe ? `Flete ${f.esFleteDe.codigo || ""}` : "—")}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{fecha(f.fechaEmision)}</td>
                       <td className={`px-3 py-2 whitespace-nowrap ${COLOR_VENC[sem] || "text-gray-400"}`}>{fecha(f.fechaVencimiento)}</td>
                       <td className="px-3 py-2 tabular-nums whitespace-nowrap">{money(f.total, f.moneda)}</td>
