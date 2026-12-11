@@ -311,5 +311,5 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
     y += 3.6;
   });
 
-  doc.save(nombrePdf(`Factura ${numero}`, c.receptor?.nombre || empresa?.razonSocial));
+  doc.save(nombrePdf(numero,c.receptor?.nombre || empresa?.razonSocial));
 }
