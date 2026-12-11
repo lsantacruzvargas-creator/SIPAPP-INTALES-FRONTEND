@@ -133,6 +133,28 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Hecho (2026-12-11, sin commit) — Conciliar una venta «Solo en SIRE» anexándola a una OC (factura emitida fuera del sistema)**
+(pedido del usuario: facturas emitidas en el portal de SUNAT no tenían cómo entrar a la cadena ni a Por cobrar.)
+- `POST /facturas/desde-sire` (roles admin, jefatura, contador, tesorero — decisión del usuario), body
+  `{ periodo, clave, ordenCompra, partidasOC[], cuotas[] | fechaCancelacion }`. Toma la fila de la propuesta RVIE
+  (solo tipo 01), crea un `Comprobante` con `externo: true`, estado ACEPTADO y ambiente producción (sin XML ni CDR: no
+  se envía a SUNAT) y, bajo el candado de la OC, llama al alta normal de facturas (`crearFactura`). Si el alta falla,
+  el comprobante externo se borra.
+- **Regla del usuario:** la base del SIRE debe coincidir con la suma de las partidas elegidas (OC sin partidas: con su
+  subtotal). Tolerancia 0.1, la del resto de la conciliación (criterio de Claude). Si se facturó una parte, la partida
+  se divide antes por unidades (`POST /ordenes-compra/:id/partidas/:partidaId/dividir`, ya existente).
+- Además valida: OC no anulada, del mismo cliente (RUC) y en la misma moneda; periodo contable abierto; que la
+  serie-número no exista ya en el sistema (409).
+- Efecto: entra al registro de ventas, genera su asiento (los asientos de venta salen del `Comprobante`) y el RVIE
+  pasa a «Coincide»; la factura interna entra a la cadena de la OC y a Por cobrar. La detracción/retención nace con
+  la regla por defecto y se ajusta desde Por cobrar.
+- Frontend: `PanelSire.jsx` (botón «Conciliar con OC» en filas «Solo en SIRE» del RVIE, tipo 01) y
+  `ModalConciliarVentaSire.jsx` (OC del cliente con saldo, partidas libres, comparación de bases, contado/crédito).
+- Pendiente / no cubierto: notas de crédito y boletas externas; etiqueta «externo» en la lista de comprobantes; una
+  serie propia (F001) que aparezca «Solo en SIRE» chocaría luego con el correlativo del sistema (hoy solo lo frena el
+  índice único). No probado en la app corriendo ni con una propuesta real.
+- Tests: `ventaDesdeSire.test.js` (5).
+
 **Hecho (2026-12-11, sin commit) — Tablas de órdenes de compra: «Estado de servicio» junto a «N° Orden de Compra»**
 (pedido del usuario.) `ListaOrdenesCompra.jsx` (`TablaOC`: cabecera, fila de OC, de partida y de sub-OT). Los N° OT de
 una fila con más de dos OT se parten en dos renglones (`NumerosOT`). El Excel exportado no cambia.

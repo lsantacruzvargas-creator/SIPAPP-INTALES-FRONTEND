@@ -6,6 +6,11 @@ import { periodoDeMes, fechaIsoTexto, textoTcSire, filasExcelComparacionCarga, R
 import { sumarPorMoneda, textoMontos, exportarHoja, filasSubtotal } from "../../utils/exportarTabla";
 import { plantillaXlsx, xlsxATexto } from "../../utils/sireExcel";
 import TablaScroll from "../TablaScroll";
+import ModalConciliarVentaSire from "./ModalConciliarVentaSire";
+import { rolDeSesion } from "../../utils/roles";
+
+// Mismos roles que POST /facturas/desde-sire.
+const ROLES_CONCILIAR_VENTA = ["admin", "jefatura", "contador", "tesorero"];
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 const RESULTADOS = {
@@ -97,6 +102,8 @@ export default function PanelSire({ onRegistrarFactura }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const [comparacion, setComparacion] = useState(null);
+  const [conciliando, setConciliando] = useState(null);
+  const puedeConciliarVenta = ROLES_CONCILIAR_VENTA.includes(rolDeSesion());
   const base = `/sire/${libro}/${periodoDeMes(mes)}`;
   const abrirComparacion = async () => {
     try {
@@ -224,6 +231,10 @@ export default function PanelSire({ onRegistrarFactura }) {
 
   return (
     <div className="space-y-4">
+      {conciliando && (
+        <ModalConciliarVentaSire fila={conciliando} periodo={periodoDeMes(mes)} onClose={() => setConciliando(null)}
+          onConciliada={() => { setConciliando(null); cargar(); }} />
+      )}
       {comparacion && <ComparacionCarga datos={comparacion} archivo={`carga-vs-sunat-${libro.toLowerCase()}-${periodoDeMes(mes)}.xlsx`} onCerrar={() => setComparacion(null)} />}
       <div className="flex flex-wrap gap-3 items-center">
         <select value={libro} onChange={(e) => { setLibro(e.target.value); limpiarFiltros(); }} className={INP}>
@@ -295,6 +306,9 @@ export default function PanelSire({ onRegistrarFactura }) {
                     <td className="px-3 py-2 text-right">
                       {f.estado === "solo_sire" && libro === "RCE" && (
                         <button onClick={() => onRegistrarFactura({ precarga: f.sire })} className="text-xs text-purple-600 hover:text-purple-800">Registrar comprobante</button>
+                      )}
+                      {f.estado === "solo_sire" && libro === "RVIE" && puedeConciliarVenta && String(f.sire?.tipo).trim() === "01" && (
+                        <button onClick={() => setConciliando(f)} className="text-xs text-purple-600 hover:text-purple-800 whitespace-nowrap">Conciliar con OC</button>
                       )}
                     </td>
                   </tr>
