@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import { fechaHoyLima } from "../../utils/fecha";
 import { TIPOS_GASTO, conComprobante, erroresGasto } from "../../utils/cajaChica";
@@ -14,6 +14,30 @@ export default function ModalGastoCaja({ caja, centrosCosto, onClose, onGuardado
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const set = (k) => (e) => setG((x) => ({ ...x, [k]: e.target.value }));
+  const [buscandoRuc, setBuscandoRuc] = useState(false);
+  const [avisoRuc, setAvisoRuc] = useState("");
+  const rucConsultado = useRef("");
+
+  // Al completar los 11 dígitos se trae la razón social de SUNAT (una consulta por RUC: tiene cuota).
+  const cambiarNumDoc = async (e) => {
+    const numDoc = e.target.value.trim();
+    setG((x) => ({ ...x, numDoc }));
+    setAvisoRuc("");
+    if (!/^\d{11}$/.test(numDoc) || numDoc === rucConsultado.current) return;
+    rucConsultado.current = numDoc;
+    setBuscandoRuc(true);
+    try {
+      const r = await fetchAuth(`/sunat/ruc/${numDoc}`);
+      const d = await r.json().catch(() => ({}));
+      if (rucConsultado.current !== numDoc) return;
+      if (!r.ok || !d.razonSocial) return setAvisoRuc("RUC no encontrado en SUNAT: escribe la razón social.");
+      setG((x) => (x.numDoc === numDoc ? { ...x, nombre: d.razonSocial } : x));
+    } catch {
+      if (rucConsultado.current === numDoc) setAvisoRuc("No se pudo consultar SUNAT: escribe la razón social.");
+    } finally {
+      if (rucConsultado.current === numDoc) setBuscandoRuc(false);
+    }
+  };
   const errores = erroresGasto(g, { tope: caja.cajaChica.topeGasto, saldo: caja.resumen.saldo });
   const tocado = g.monto !== "" || g.descripcion !== "";
 
@@ -55,8 +79,11 @@ export default function ModalGastoCaja({ caja, centrosCosto, onClose, onGuardado
             <>
               <label className="text-xs text-gray-500">Serie<input value={g.serie} onChange={set("serie")} className={INP} /></label>
               <label className="text-xs text-gray-500">Número<input value={g.numero} onChange={set("numero")} className={INP} /></label>
-              <label className="text-xs text-gray-500">RUC / DNI del emisor<input value={g.numDoc} onChange={set("numDoc")} inputMode="numeric" className={INP} /></label>
-              <label className="text-xs text-gray-500 md:col-span-3">Razón social / nombre<input value={g.nombre} onChange={set("nombre")} className={INP} /></label>
+              <label className="text-xs text-gray-500">RUC / DNI del emisor<input value={g.numDoc} onChange={cambiarNumDoc} inputMode="numeric" maxLength={11} className={INP} /></label>
+              <label className="text-xs text-gray-500 md:col-span-3">Razón social / nombre{buscandoRuc ? " — consultando SUNAT…" : ""}
+                <input value={g.nombre} onChange={set("nombre")} className={INP} />
+                {avisoRuc && <span className="text-amber-700">{avisoRuc}</span>}
+              </label>
             </>
           )}
           {g.tipoComprobante === "MV" && (
