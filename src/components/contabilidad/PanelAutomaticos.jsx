@@ -8,6 +8,7 @@ import TablaScroll from "../TablaScroll";
 import AvisoAccion from "../AvisoAccion";
 import BuscadorCuenta from "./BuscadorCuenta";
 import ModalAsiento from "./ModalAsiento";
+import ModalFacturaProveedor from "../tesoreria/ModalFacturaProveedor";
 import useConfirmar from "../../hooks/useConfirmar";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -27,6 +28,7 @@ export default function PanelAutomaticos({ cuentas, centrosCosto, puedeGenerar, 
   const [cuentaDe, setCuentaDe] = useState({});
   const [procesando, setProcesando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [verFactura, setVerFactura] = useState(null); // comprobante de compra de un pendiente, en solo lectura
   const periodo = periodoDeMes(mes);
   const confContabilizar = useConfirmar("Sí, contabilizar");
   const confResolver = useConfirmar("Sí, dar por resuelto");
@@ -116,6 +118,18 @@ export default function PanelAutomaticos({ cuentas, centrosCosto, puedeGenerar, 
     }
   };
 
+  // Detalle del comprobante de compra pendiente, para decidir su cuenta de gasto.
+  const verComprobante = async (p) => {
+    try {
+      const [rF, rP] = await Promise.all([fetchAuth(`/facturas-proveedor/${p.origen.id}`), fetchAuth("/empresas?tipo=proveedor")]);
+      const fp = await rF.json().catch(() => ({}));
+      if (!rF.ok) return setAviso(fp.mensaje || "No se pudo abrir el comprobante.");
+      setVerFactura({ fp, proveedores: rP.ok ? await rP.json() : [] });
+    } catch {
+      setAviso("Error de conexión con el servidor.");
+    }
+  };
+
   const alternar = (id) => setElegidos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const todos = borradores.length > 0 && elegidos.size === borradores.length;
 
@@ -153,7 +167,10 @@ export default function PanelAutomaticos({ cuentas, centrosCosto, puedeGenerar, 
               <tbody>
                 {pendientes.pendientes.map((p) => (
                   <tr key={p.origen.id} className="border-b border-gray-100 align-top">
-                    <td className="py-1.5 pr-3">{p.referencia}</td>
+                    <td className="py-1.5 pr-3">
+                      {p.referencia}
+                      {p.origen.tipo === "FacturaProveedor" && <button onClick={() => verComprobante(p)} className="ml-2 text-xs text-purple-600 hover:underline">Ver</button>}
+                    </td>
                     <td className="py-1.5 pr-3 text-amber-700">{p.faltas.join(" · ")}</td>
                     <td className="py-1.5 w-96">
                       {puedeEscribir && ASIGNABLES.includes(p.origen.tipo) && (
@@ -255,6 +272,10 @@ export default function PanelAutomaticos({ cuentas, centrosCosto, puedeGenerar, 
       {modal && (
         <ModalAsiento asiento={modal} cuentas={cuentas} centrosCosto={centrosCosto} puedeEscribir={puedeEscribir}
           onClose={() => setModal(null)} onGuardado={() => { setModal(null); cargar(); }} />
+      )}
+      {verFactura && (
+        <ModalFacturaProveedor ver={verFactura.fp} onClose={() => setVerFactura(null)}
+          catalogos={{ proveedores: verFactura.proveedores, centrosCosto, esAgenteRetencion: false, tipoCambio: verFactura.fp.tipoCambio }} />
       )}
       {confContabilizar.dialogo}
       {confResolver.dialogo}
