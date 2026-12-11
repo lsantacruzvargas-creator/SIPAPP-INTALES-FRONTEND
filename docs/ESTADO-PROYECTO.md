@@ -133,7 +133,18 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
-**Hecho (2026-12-11, sin commit) — Anular una OCP deja sus ítems anulados; desanular (solo admin)**
+**Hecho (2026-12-11, sin commit) — Lista de guías: primero y en ámbar las que ya tienen HES/Acta y falta facturar**
+(pedido del usuario: las confirmaciones de HES y Acta no generaban valor.)
+- `GET /guias` (`guia.controller.js`, `guiasListasParaFacturar`): una guía va primero y con `listaParaFacturar: true`
+  si su `ordenCompra` (no anulada) tiene confirmado **lo que exige su empresa** (`requiereHes` /
+  `requiereActaConformidad`: uno, el otro o ambos), la guía no está RECHAZADO/ERROR y **aún no tiene factura
+  vigente**. Al facturarla deja de resaltarse y vuelve a su lugar por fecha (criterio de Claude, por confirmar).
+  El orden se resuelve en el servidor porque la lista es paginada; respeta filtros y búsqueda.
+- `ListaGuias.jsx`: fila `bg-amber-100/60` y etiqueta «HES/Acta ✓ · por facturar» bajo el número.
+- Solo alcanza a guías emitidas desde una OC (campo `ordenCompra`); las emitidas sueltas no se pueden ligar.
+- Test: `guiasLista.test.js`.
+
+**Hecho (2026-12-11, backend `2bd4903`, frontend `e92b75d4`) — Anular una OCP deja sus ítems anulados; desanular (solo admin)**
 (pedido del usuario; antes las líneas volvían a «Por procesar» y el requerimiento seguía mostrándose así.)
 - `PATCH /ordenes-compra-proveedor/:id/anular`: la línea de la SC pasa a `anulado` con `motivoAnulacion`
   «Se anuló OCP-…: motivo» y **conserva** `licitacion` y `ordenCompraProveedor` (así se sabe qué la anuló). El origen

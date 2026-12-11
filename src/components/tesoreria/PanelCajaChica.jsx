@@ -13,7 +13,9 @@ import useConfirmar from "../../hooks/useConfirmar";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 const fecha = (d) => formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" });
-const VISTAS = [["pendientes", "Por rendir"], ["gastos", "Gastos"], ["rendiciones", "Rendiciones"], ["arqueos", "Arqueos"]];
+// «Rendiciones» está oculta a pedido del usuario (2026-12-11): su tabla sigue más abajo; para volver a mostrarla,
+// agregar ["rendiciones", "Rendiciones"] aquí.
+const VISTAS = [["pendientes", "Por rendir"], ["gastos", "Gastos"], ["arqueos", "Arqueos"]];
 const ESTADO_REND = { pendiente: "Pendiente de reponer", repuesta: "Repuesta", anulada: "Anulada" };
 
 // Caja chica (spec 2026-10-02-caja-chica): gastos, rendición y reposición, arqueo.

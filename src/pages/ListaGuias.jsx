@@ -206,8 +206,16 @@ export default function ListaGuias() {
               <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">Sin guías para los filtros aplicados</td></tr>
             ) : (
               guias.map((g) => (
-                <tr key={g._id} className="hover:bg-gray-50 cursor-pointer transition-colors" onClick={() => setSeleccionada(g)}>
-                  <td className="px-4 py-3 font-mono text-xs">{g.serie}-{String(g.correlativo).padStart(4, "0")}</td>
+                <tr key={g._id} onClick={() => setSeleccionada(g)}
+                  className={`cursor-pointer transition-colors ${g.listaParaFacturar ? "bg-amber-100/60 hover:bg-amber-100" : "hover:bg-gray-50"}`}>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    {g.serie}-{String(g.correlativo).padStart(4, "0")}
+                    {g.listaParaFacturar && (
+                      <span className="block mt-0.5 font-sans text-[10px] font-semibold text-amber-700" title={`La OC ${g.ordenCompra?.numeroOrden || g.ordenCompra?.codigo || ""} ya tiene el HES/Acta que exige el cliente`}>
+                        HES/Acta ✓ · por facturar
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-center">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${g.tipoGuia === "REMITENTE" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"}`}>
                       {g.tipoGuia === "REMITENTE" ? "Remitente" : "Transportista"}
