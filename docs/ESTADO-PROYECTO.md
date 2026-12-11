@@ -133,6 +133,19 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Hecho (2026-12-11, sin commit) — Tablas de órdenes de compra: «Estado de servicio» junto a «N° Orden de Compra»**
+(pedido del usuario.) `ListaOrdenesCompra.jsx` (`TablaOC`: cabecera, fila de OC, de partida y de sub-OT). Los N° OT de
+una fila con más de dos OT se parten en dos renglones (`NumerosOT`). El Excel exportado no cambia.
+
+**Hecho (2026-12-11, sin commit) — Mayúsculas en modales de Compras/Tesorería y orden «sin facturar» en guías**
+(pedido del usuario.)
+- Mayúsculas al escribir (`mayusculasAlEscribir`/`mayusculasAlComponer` de `utils/catalogosSunat.js`, el mismo
+  mecanismo de Emitir comprobante/guía) en `ModalNuevaSC`, `ModalGenerarOCP`, `DetalleOCP`, `ModalFacturaProveedor` y
+  `ModalMovimiento`. Solo campos de texto y textarea; lo ya guardado no se convierte.
+- `GET /guias?orden=sinFactura`: tras las listas por HES/Acta van las guías ACEPTADO sin factura vigente y luego el
+  resto, cada grupo por fecha. `ListaGuias.jsx`: la cabecera «Factura» es el botón que lo activa.
+- Test: `guiasLista.test.js`.
+
 **Hecho (2026-12-11, sin commit) — Cambiar la moneda de una OC a proveedor (solo admin)**
 (pedido del usuario.)
 - `PATCH /ordenes-compra-proveedor/:id/moneda` (`soloAdmin`, bloqueo, transacción), body `{ moneda: "PEN" | "USD" }`.

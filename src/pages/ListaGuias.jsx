@@ -33,6 +33,8 @@ export default function ListaGuias() {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
   const [ocultarFallidas, setOcultarFallidas] = useState(true);
+  // Orden «sin facturar primero»: lo resuelve el servidor porque la lista es paginada.
+  const [sinFacturaPrimero, setSinFacturaPrimero] = useState(false);
   const [facturando, setFacturando] = useState("");
   const [errorFactura, setErrorFactura] = useState("");
   const puedeFacturar = puedeEmitirCpe(rolDeSesion());
@@ -54,6 +56,7 @@ export default function ListaGuias() {
     const params = new URLSearchParams();
     Object.entries(filtrosAplicados).forEach(([k, v]) => v && params.set(k, v));
     if (ocultarFallidas) params.set("ocultarFallidas", "true");
+    if (sinFacturaPrimero) params.set("orden", "sinFactura");
     params.set("page", pagina);
     params.set("limit", 20);
     const res  = await fetchAuth(`/guias?${params.toString()}`);
@@ -63,7 +66,7 @@ export default function ListaGuias() {
     setCargando(false);
   };
 
-  useEffect(() => { cargar(); }, [filtrosAplicados, pagina, ocultarFallidas]);
+  useEffect(() => { cargar(); }, [filtrosAplicados, pagina, ocultarFallidas, sinFacturaPrimero]);
 
   // Misma navegación que «Facturar» en el detalle de la OC: las partidas sin facturar de las cotizaciones
   // de las OTs de la guía (OC sin partidas: la OC entera), y la factura cita la guía.
@@ -183,7 +186,7 @@ export default function ListaGuias() {
           <thead className="bg-gray-50 text-xs uppercase tracking-wide border-b-2 border-gray-100">
             <tr>
               <th className="px-4 py-3 text-left">Serie-Correlativo</th>
-              <th className="px-4 py-3 text-center">Tipo</th>
+              <th className="px-4 py-3 text-left">N° OC</th>
               <th className="px-4 py-3 text-left">Destinatario</th>
               <th className="px-4 py-3 text-center">OT</th>
               <th className="px-4 py-3 text-left">Descripción</th>
@@ -191,7 +194,13 @@ export default function ListaGuias() {
               <th className="px-4 py-3 text-right">Peso bruto</th>
               <th className="px-4 py-3 text-center">Traslado</th>
               <th className="px-4 py-3 text-center">Estado</th>
-              <th className="px-4 py-3 text-center">Factura</th>
+              <th className="px-4 py-3 text-center" aria-sort={sinFacturaPrimero ? "ascending" : "none"}>
+                <button type="button" onClick={() => { setSinFacturaPrimero((v) => !v); setPagina(1); }}
+                  title={sinFacturaPrimero ? "Volver al orden por fecha" : "Ordenar: guías sin facturar primero"}
+                  className={`inline-flex items-center gap-1 uppercase tracking-wide font-semibold hover:text-blue-700 ${sinFacturaPrimero ? "text-blue-700" : ""}`}>
+                  Factura <span aria-hidden="true">{sinFacturaPrimero ? "▲" : "↕"}</span>
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -216,10 +225,8 @@ export default function ListaGuias() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${g.tipoGuia === "REMITENTE" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"}`}>
-                      {g.tipoGuia === "REMITENTE" ? "Remitente" : "Transportista"}
-                    </span>
+                  <td className="px-4 py-3 font-semibold text-gray-800">
+                    {g.ordenCompra?.numeroOrden || g.ordenCompra?.codigo || <span className="font-normal text-gray-400">—</span>}
                   </td>
                   <td className="px-4 py-3 text-gray-800">{g.destinatario?.nombre || "—"}</td>
                   <td className="px-4 py-3 text-center font-mono text-xs text-gray-500">

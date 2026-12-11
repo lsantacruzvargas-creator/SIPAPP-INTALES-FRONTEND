@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fetchAuth } from "../../utils/fetchAuth";
 import SelectorTipoArticulo from "../SelectorTipoArticulo";
 import { PRIORIDADES_SC, prioridadSC } from "../../utils/compras";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 w-full";
 const lineaVacia = () => ({ key: `${Date.now()}-${Math.random()}`, tipo: "material", tipoArticulo: "", descripcion: "", cantidad: "", unidad: "und", centroCosto: "" });
@@ -50,7 +51,7 @@ export default function ModalNuevaSC({ catalogos, onTipoCreado, onClose, onCread
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[90vh]" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div>
             <h3 className="font-semibold text-gray-800">Nueva solicitud de compra</h3>

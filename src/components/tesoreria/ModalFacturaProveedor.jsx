@@ -7,6 +7,7 @@ import { conBloqueo } from "../../utils/bloqueoApi";
 import { enviarConSobregiro } from "../../utils/sobregiro";
 import useConfirmar from "../../hooks/useConfirmar";
 import SelectorEmpresas from "../SelectorEmpresas";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 w-full";
 const MEDIOS_PAGO = [["transferencia", "Transferencia"], ["deposito", "Depósito"], ["efectivo", "Efectivo"], ["cheque", "Cheque"]];
@@ -261,7 +262,7 @@ export default function ModalFacturaProveedor({ ocpId, precarga, ver, catalogos,
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4" style={{ zIndex: 50 }}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-4" onChangeCapture={() => setTocado(true)}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-4" onChangeCapture={(e) => { mayusculasAlEscribir(e); setTocado(true); }} onCompositionEndCapture={mayusculasAlComponer}>
         <div className="flex items-start justify-between gap-4">
           <h3 className="text-lg font-bold text-gray-800">{ver ? `Comprobante de compra ${ver.codigo}` : "Registrar comprobante de compra"}</h3>
           {ver && (

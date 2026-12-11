@@ -6,6 +6,7 @@ import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import ArchivosProveedor from "./ArchivosProveedor";
 import SelectFormaPago from "../SelectFormaPago";
 import { conBloqueo } from "../../utils/bloqueoApi";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 export default function DetalleOCP({ ocpId, onClose, onCambio }) {
   const [ocp, setOcp] = useState(null);
@@ -147,7 +148,7 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[92vh]" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-gray-800">Orden de compra {ocp.codigo}</h3>

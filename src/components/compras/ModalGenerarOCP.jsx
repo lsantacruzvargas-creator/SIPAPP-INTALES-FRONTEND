@@ -4,6 +4,7 @@ import { totalesOCP, money, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import SelectFormaPago from "../SelectFormaPago";
 import { conBloqueo } from "../../utils/bloqueoApi";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-200 rounded-md px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-purple-300";
 
@@ -95,7 +96,7 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[92vh]" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div>
             <h3 className="font-semibold text-gray-800">Generar orden(es) de compra — {licitacion.codigo}</h3>

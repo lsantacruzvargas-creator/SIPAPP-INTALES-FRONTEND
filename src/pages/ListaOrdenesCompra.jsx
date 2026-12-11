@@ -143,6 +143,14 @@ function CheckOC({ marcadas, total, disabled, title, onChange, label }) {
   );
 }
 
+// Varias OT van en dos renglones para que la columna no se ensanche.
+function NumerosOT({ ots }) {
+  const nums = ots.map(numeroOTDe);
+  if (nums.length <= 2) return nums.join(", ");
+  const mitad = Math.ceil(nums.length / 2);
+  return <>{nums.slice(0, mitad).join(", ")},<br />{nums.slice(mitad).join(", ")}</>;
+}
+
 function TablaOC({
   titulo, acento, ordenes, otGroupMap, otsCot, subsOT, greMap, tipoCambio, onSelect, subirDocumento,
   mostrarFactura = true, mostrarTitulo = true, mostrarDocumento = true, mostrarHesActa = false,
@@ -168,8 +176,9 @@ function TablaOC({
       {hayCheck && <td className="py-3" />}
       <td className="px-4 py-3" />
       <td className="px-4 py-3 font-semibold text-indigo-700 whitespace-nowrap pl-8">↳ {s.numeroOT}</td>
-      {vacias(4 + (mostrarFactura ? 1 : 0) + (columnaTitulo ? 1 : 0) + (puedeVerPrecios ? 2 : 0), "a")}
+      <td className="px-4 py-3" />
       <td className="px-4 py-3 text-center whitespace-nowrap"><ChipEstadoOT ot={s} /></td>
+      {vacias(3 + (mostrarFactura ? 1 : 0) + (columnaTitulo ? 1 : 0) + (puedeVerPrecios ? 2 : 0), "a")}
       <td className="px-4 py-3 text-center"><ChipGRE gre={greMap[s._id]} /></td>
       {vacias(colsFinales, "b")}
     </tr>
@@ -236,6 +245,7 @@ function TablaOC({
               <th className={`${TH} text-left w-px`}>Cotización</th>
               <th className={`${TH} text-left w-px`}>N° OT</th>
               <th className={`${TH} text-left`}>N° Orden de<br />Compra</th>
+              <th className={`${TH} text-center`}>Estado de<br />servicio</th>
               <th className={`${TH} text-left w-px`}>Fecha de<br />creación</th>
               {mostrarFactura && <th className={`${TH} text-left w-px`}>N° Factura</th>}
               <th className={`${TH} text-left w-px`}>Facturación</th>
@@ -243,7 +253,6 @@ function TablaOC({
               {columnaTitulo && <th className={`${TH} text-left min-w-[260px]`}>{mostrarTitulo ? "Título" : "Título de la partida"}</th>}
               {puedeVerPrecios && <th className={`${TH} text-right w-px`}>Total<br />(S/)</th>}
               {puedeVerPrecios && <th className={`${TH} text-right w-px`}>Total<br />(US$)</th>}
-              <th className={`${TH} text-center`}>Estado de<br />servicio</th>
               <th className={`${TH} text-center`}>GRE</th>
               {mostrarHesActa && <th className={`${TH} text-center`}>HES</th>}
               {mostrarHesActa && <th className={`${TH} text-center`}>Acta de Conformidad</th>}
@@ -309,8 +318,8 @@ function TablaOC({
                   </td>
                   <td className="px-4 py-3.5 font-semibold text-gray-800 whitespace-nowrap">
                     {conPartidas ? null : unica
-                      ? otsUnica.map(numeroOTDe).join(", ") || <span className="text-gray-300 font-sans">Sin OT</span>
-                      : grupoOT?.parents.length ? grupoOT.parents.map(numeroOTDe).join(", ") : <span className="text-gray-300 font-sans">Sin OT</span>}
+                      ? (otsUnica.length ? <NumerosOT ots={otsUnica} /> : <span className="text-gray-300 font-sans">Sin OT</span>)
+                      : grupoOT?.parents.length ? <NumerosOT ots={grupoOT.parents} /> : <span className="text-gray-300 font-sans">Sin OT</span>}
                   </td>
                   <td className="px-4 py-3.5 font-semibold text-gray-800 max-w-[220px]">
                     <div className="flex items-center gap-1.5 flex-wrap break-words">
@@ -322,6 +331,13 @@ function TablaOC({
                       )}
                     </div>
                   </td>
+                  {conPartidas ? <td className="px-4 py-3.5" /> : unica ? (
+                    <td className="px-4 py-3.5 text-center"><EstadosPorOT ots={otsUnica} render={(ot) => <ChipEstadoOT ot={ot} />} vacio="Sin OT" /></td>
+                  ) : (
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      {otPadre ? <ChipEstadoOT ot={otPadre} /> : <span className="text-gray-300 text-xs">Sin OT</span>}
+                    </td>
+                  )}
                   <td className="px-4 py-3.5 text-gray-600 whitespace-nowrap">
                     {o.createdAt ? formatearFecha(o.createdAt) : <span className="text-gray-300">—</span>}
                   </td>
@@ -360,18 +376,10 @@ function TablaOC({
                   )}
                   {puedeVerPrecios && <td className="px-4 py-3.5 text-right font-bold text-gray-900 tabular-nums whitespace-nowrap">{celdaMonto(pen)}</td>}
                   {puedeVerPrecios && <td className="px-4 py-3.5 text-right font-bold text-gray-900 tabular-nums whitespace-nowrap">{celdaMonto(usd)}</td>}
-                  {conPartidas ? vacias(2, "e") : unica ? (
-                    <>
-                      <td className="px-4 py-3.5 text-center"><EstadosPorOT ots={otsUnica} render={(ot) => <ChipEstadoOT ot={ot} />} vacio="Sin OT" /></td>
-                      <td className="px-4 py-3.5 text-center"><EstadosPorOT ots={otsUnica} render={(ot) => <ChipGRE gre={greMap[ot._id]} />} vacio="Sin GRE" /></td>
-                    </>
+                  {conPartidas ? <td className="px-4 py-3.5" /> : unica ? (
+                    <td className="px-4 py-3.5 text-center"><EstadosPorOT ots={otsUnica} render={(ot) => <ChipGRE gre={greMap[ot._id]} />} vacio="Sin GRE" /></td>
                   ) : (
-                    <>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                        {otPadre ? <ChipEstadoOT ot={otPadre} /> : <span className="text-gray-300 text-xs">Sin OT</span>}
-                      </td>
-                      <td className="px-4 py-3.5 text-center"><ChipGRE gre={otPadre && greMap[otPadre._id]} /></td>
-                    </>
+                    <td className="px-4 py-3.5 text-center"><ChipGRE gre={otPadre && greMap[otPadre._id]} /></td>
                   )}
                   {mostrarHesActa && <td className="px-4 py-3.5 text-center"><PillSiNo si={!!o.hesConfirmado} /></td>}
                   {mostrarHesActa && <td className="px-4 py-3.5 text-center"><PillSiNo si={!!o.actaConformidadConfirmada} /></td>}
@@ -404,9 +412,11 @@ function TablaOC({
                       <span className="font-mono text-sm text-sky-700">{numeroCotDe(p.cotizacion) || "—"}</span>
                     </td>
                     <td className="px-4 py-3 font-mono text-sm text-gray-600 whitespace-nowrap">
-                      {ots.map(numeroOTDe).join(", ") || <span className="text-gray-300 font-sans">Sin OT</span>}
+                      {ots.length ? <NumerosOT ots={ots} /> : <span className="text-gray-300 font-sans">Sin OT</span>}
                     </td>
-                    {vacias(2 + (mostrarFactura ? 1 : 0), "c")}
+                    <td className="px-4 py-3" />
+                    <td className="px-4 py-3 text-center"><EstadosPorOT ots={ots} render={(ot) => <ChipEstadoOT ot={ot} />} vacio="Sin OT" /></td>
+                    {vacias(1 + (mostrarFactura ? 1 : 0), "c")}
                     <td className="px-4 py-3"><CeldaFacturaPartida estado={estadoDePartida(o, p)} /></td>
                     <td className="px-4 py-3" />
                     {columnaTitulo && (
@@ -416,7 +426,6 @@ function TablaOC({
                     )}
                     {puedeVerPrecios && <td className="px-4 py-3 text-right text-gray-700 tabular-nums whitespace-nowrap">{celdaMonto(totales.pen)}</td>}
                     {puedeVerPrecios && <td className="px-4 py-3 text-right text-gray-700 tabular-nums whitespace-nowrap">{celdaMonto(totales.usd)}</td>}
-                    <td className="px-4 py-3 text-center"><EstadosPorOT ots={ots} render={(ot) => <ChipEstadoOT ot={ot} />} vacio="Sin OT" /></td>
                     <td className="px-4 py-3 text-center"><EstadosPorOT ots={ots} render={(ot) => <ChipGRE gre={greMap[ot._id]} />} vacio="Sin GRE" /></td>
                     {vacias(colsFinales, "h")}
                   </tr>

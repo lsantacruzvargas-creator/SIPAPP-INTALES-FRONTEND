@@ -5,6 +5,7 @@ import { money } from "../../utils/compras";
 import { cuentasPara, tipoMovimientoEsperado, partesDeMovimiento, avisoMoneda, textoCuenta } from "../../utils/tesoreria";
 import { enviarConSobregiro } from "../../utils/sobregiro";
 import useConfirmar from "../../hooks/useConfirmar";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 w-full";
 const MEDIOS = [
@@ -98,7 +99,7 @@ export default function ModalMovimiento({ lado, documento, onClose, onGuardado }
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4" style={{ zIndex: 60 }}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
         <div>
           <h3 className="text-lg font-bold text-gray-800">Registrar {verbo}</h3>
           <p className="text-xs text-gray-400">{d.codigo} · {d.serie ? `${d.serie}-${d.numero}` : d.numeroFactura}</p>
