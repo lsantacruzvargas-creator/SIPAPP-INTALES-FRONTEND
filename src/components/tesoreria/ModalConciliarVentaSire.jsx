@@ -32,7 +32,7 @@ export default function ModalConciliarVentaSire({ fila, periodo, onClose, onConc
       const d = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(d)) { setOcs([]); setError(d?.mensaje || "No se pudieron cargar las órdenes de compra."); return; }
       // Solo las del cliente de la factura, en su moneda y con algo por facturar.
-      setOcs(d.filter((o) => !o.anulado && String(o.empresa?.ruc || "") === String(sire.rucContraparte || "").trim()
+      setOcs(d.filter((o) => !o.anulado && String(o.empresa?.ruc || o.empresa?.docExtranjero?.numero || "") === String(sire.rucContraparte || "").trim().toUpperCase()
         && (o.moneda || "PEN") === moneda && (ocLegadoLibre(o) || partidasLibres(o).length > 0)));
     }).catch(() => { setOcs([]); setError("Error de conexión con el servidor, intenta de nuevo."); });
   }, [sire.rucContraparte, moneda]);
