@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import * as XLSX from "xlsx";
-import { fetchAuth } from "../../utils/fetchAuth";
+import { fetchAuth, getUsuario } from "../../utils/fetchAuth";
 import { formatearFecha, fechaHoyLima } from "../../utils/fecha";
 import { FILTROS_VACIOS, filtrarOCPs, aplanarItemsOCP, money, etiquetaMedioPago, prioridadSC } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import TablaScroll from "../TablaScroll";
 import PromptAccion from "../PromptAccion";
+import useConfirmar from "../../hooks/useConfirmar";
 import DetalleOCP from "./DetalleOCP";
 import ModalCuadroComparativo from "./ModalCuadroComparativo";
 import BadgePrioridad from "./BadgePrioridad";
@@ -98,6 +99,8 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
   const [detalleId, setDetalleId] = useState(null);
   const [cuadroId, setCuadroId] = useState(null);
   const [anulando, setAnulando] = useState(null);
+  const confDesanular = useConfirmar("Sí, desanular");
+  const esAdmin = getUsuario()?.rol === "admin";
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
 
@@ -121,6 +124,21 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
     return s;
   });
   const toggleTodas = () => setSeleccion(todasMarcadas ? new Set() : new Set(seleccionables.map((o) => o._id)));
+
+  const desanular = async (o) => {
+    if (!await confDesanular.confirmar(<p>¿Desanular {o.codigo}? Volverá a estar vigente y sus ítems, pendientes de pago.</p>)) return;
+    setProcesando(true);
+    setError("");
+    try {
+      const r = await conBloqueo("ordenCompraProveedor", o._id, (h) => fetchAuth(`/ordenes-compra-proveedor/${o._id}/desanular`, { headers: h, method: "PATCH" }));
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        setError(d.mensaje || "No se pudo desanular la orden de compra.");
+      } else cargar();
+    } finally {
+      setProcesando(false);
+    }
+  };
 
   const anular = async (motivo) => {
     setProcesando(true);
@@ -303,6 +321,7 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
                       <button onClick={() => setDetalleId(o._id)} className="text-blue-600 hover:underline text-xs">Ver</button>
                       <button onClick={() => exportarOrdenCompraProveedorPdf(o)} className="text-purple-600 hover:underline text-xs">PDF</button>
                       {!o.anulada && !o.recepcionado && <button onClick={() => setAnulando(o)} className="text-red-500 hover:underline text-xs">Anular</button>}
+                      {o.anulada && esAdmin && <button onClick={() => desanular(o)} disabled={procesando} className="text-amber-600 hover:underline text-xs disabled:opacity-50">Desanular</button>}
                     </td>
                   </tr>
                 ))}
@@ -359,8 +378,9 @@ export default function TablaCompras({ catalogos, modo = "compras" }) {
 
       {detalleId && <DetalleOCP ocpId={detalleId} onClose={() => setDetalleId(null)} onCambio={cargar} />}
       {cuadroId && <ModalCuadroComparativo licitacionId={cuadroId} catalogos={catalogos} soloLectura onClose={() => setCuadroId(null)} />}
+      {confDesanular.dialogo}
       {anulando && (
-        <PromptAccion titulo={`Anular ${anulando.codigo}`} placeholder="Sus ítems volverán a Por procesar"
+        <PromptAccion titulo={`Anular ${anulando.codigo}`} placeholder="Sus ítems quedarán anulados"
           onCancelar={() => setAnulando(null)} onConfirmar={anular} procesando={procesando} textoConfirmar="Anular OC" />
       )}
       {recepcionando && (

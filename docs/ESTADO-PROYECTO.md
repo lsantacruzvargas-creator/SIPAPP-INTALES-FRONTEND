@@ -133,7 +133,25 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
-**Hecho (2026-12-10, sin commit) — Un comprobante de compra para varias OC a proveedor**
+**Hecho (2026-12-11, sin commit) — Anular una OCP deja sus ítems anulados; desanular (solo admin)**
+(pedido del usuario; antes las líneas volvían a «Por procesar» y el requerimiento seguía mostrándose así.)
+- `PATCH /ordenes-compra-proveedor/:id/anular`: la línea de la SC pasa a `anulado` con `motivoAnulacion`
+  «Se anuló OCP-…: motivo» y **conserva** `licitacion` y `ordenCompraProveedor` (así se sabe qué la anuló). El origen
+  se limpia como antes (`limpiarOrigen`). El requerimiento muestra «Anulado · SC · LIC · OCP» (lo deriva
+  `anotarEstadoCompra` de la línea). Consecuencia: la línea ya no vuelve a Por procesar; para recomprar se desanula o
+  se pide de nuevo.
+- `PATCH /ordenes-compra-proveedor/:id/desanular` (`soloAdmin`, bloqueo, transacción): la OCP vuelve a vigente, sus
+  líneas a `adjudicado` y el origen a pendiente de pago (`sincronizarOrigen`, ahora con `session`). Se rechaza si una
+  línea ya está en otra compra o se anuló aparte, o si su RQ/servicio fue anulado o rechazado. También sirve para las
+  OCP anuladas con el flujo anterior si su línea sigue libre en Por procesar.
+- No se marca `ServicioExterno.anulado` ni el ítem del RQ: solo la línea de la SC (criterio de Claude, para que
+  desanular sea reversible). Un servicio externo de una OCP anulada sigue viéndose por procesar en su lista.
+- OCP anuladas antes del cambio: `node scripts/anularLineasDeOcpAnuladas.mjs [--ocp OCP-0036,OCP-0024] [--aplicar]`
+  (sin `--aplicar` solo informa; no toca líneas que ya entraron a otra licitación u OC). **No ejecutado en producción.**
+- Frontend: `TablaCompras.jsx` (botón «Desanular» para admin en las anuladas).
+- Tests: `ordenesCompraProveedor.test.js`, `revisionCompras.test.js`.
+
+**Hecho (2026-12-10, backend `46f25b1`, frontend `8d99f261`) — Un comprobante de compra para varias OC a proveedor**
 (pedido del usuario: los proveedores emiten una sola factura por varias OCP y el sistema la rechazaba por duplicada.)
 - Decisión del usuario: NO se quita el control de comprobante duplicado (índice único proveedor-tipo-serie-número); el
   comprobante se registra **una sola vez** y se reparte. Descartado permitir la misma serie-número en varios registros:
