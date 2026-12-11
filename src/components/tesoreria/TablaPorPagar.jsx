@@ -17,7 +17,9 @@ const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-n
 const fecha = (d) => (d ? formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const COLOR_VENC = { vencida: "text-red-600 font-semibold", por_vencer: "text-amber-600", al_dia: "text-gray-600" };
 // Tablas por medio de pago de la OC; un comprobante sin OC (o de flete) se paga por depósito.
-const MEDIOS = [["todo", "Todo"], ["deposito", "Depósito"], ["caja_chica", "Caja chica"], ["rendicion", "Rendición"]];
+// «Rendición» está oculta a pedido del usuario (2026-12-11): su tabla y la devolución siguen más abajo; para volver a
+// mostrarla, agregar ["rendicion", "Rendición"] aquí.
+const MEDIOS = [["todo", "Todo"], ["deposito", "Depósito"], ["caja_chica", "Caja chica"]];
 const medioOcp = (o) => o?.medioPago || "deposito";
 const Check = ({ ok, visible = true }) => (visible ? <span className={ok ? "text-emerald-600" : "text-gray-300"}>{ok ? "☑" : "☐"}</span> : <span className="text-gray-300">—</span>);
 
