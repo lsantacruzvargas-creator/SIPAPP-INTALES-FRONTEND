@@ -133,6 +133,16 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Hecho (2026-12-11, sin commit) — Cambiar la moneda de una OC a proveedor (solo admin)**
+(pedido del usuario.)
+- `PATCH /ordenes-compra-proveedor/:id/moneda` (`soloAdmin`, bloqueo, transacción), body `{ moneda: "PEN" | "USD" }`.
+  **No convierte importes**: corrige en qué moneda se leen (criterio de Claude, por confirmar). Fija `tipoCambio` al
+  vigente (1 en soles) y recalcula el costo en soles del origen (`actualizarPrecioOrigen`).
+- Bloqueos: OCP anulada; con comprobantes o flete de transportista vigentes; con la rendición devuelta; a dólares si
+  el medio de pago es caja chica.
+- Frontend: `DetalleOCP.jsx`, selector «Moneda» para admin con aviso del total resultante.
+- Tests: `ordenesCompraProveedor.test.js`, `facturasProveedor.test.js`.
+
 **Hecho (2026-12-11, sin commit) — Lista de guías: primero y en ámbar las que ya tienen HES/Acta y falta facturar**
 (pedido del usuario: las confirmaciones de HES y Acta no generaban valor.)
 - `GET /guias` (`guia.controller.js`, `guiasListasParaFacturar`): una guía va primero y con `listaParaFacturar: true`

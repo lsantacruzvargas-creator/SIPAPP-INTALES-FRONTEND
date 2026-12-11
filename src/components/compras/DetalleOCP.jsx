@@ -20,6 +20,9 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
   // null = sin editar; { [itemId]: texto } = precios unitarios en edición (solo admin).
   const [precios, setPrecios] = useState(null);
   const [errorPrecios, setErrorPrecios] = useState("");
+  // null = sin cambios; "PEN" | "USD" = moneda sin guardar (solo admin).
+  const [moneda, setMoneda] = useState(null);
+  const [errorMoneda, setErrorMoneda] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const esAdmin = getUsuario()?.rol === "admin";
@@ -83,6 +86,23 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
       if (!r.ok) { setErrorForma(d.mensaje || "No se pudo cambiar la forma de pago."); return; }
       setOcp(d);
       setForma(null);
+      onCambio?.();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const guardarMoneda = async () => {
+    setGuardando(true);
+    setErrorMoneda("");
+    try {
+      const r = await conBloqueo("ordenCompraProveedor", ocp._id, (h) => fetchAuth(`/ordenes-compra-proveedor/${ocp._id}/moneda`, {
+        headers: h, method: "PATCH", body: JSON.stringify({ moneda }),
+      }));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErrorMoneda(d.mensaje || "No se pudo cambiar la moneda."); return; }
+      setOcp(d);
+      setMoneda(null);
       onCambio?.();
     } finally {
       setGuardando(false);
@@ -186,6 +206,28 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
                     </div>
                   )}
                   {errorPago && <p className="text-xs text-red-500">{errorPago}</p>}
+                </dd>
+              </div>
+            )}
+            {ocp.anulada || !esAdmin ? dato("Moneda", ocp.moneda) : (
+              <div>
+                <dt className="text-[11px] uppercase text-gray-400">Moneda</dt>
+                <dd className="space-y-1">
+                  <select value={moneda ?? ocp.moneda} disabled={guardando}
+                    onChange={(e) => { setErrorMoneda(""); setMoneda(e.target.value === ocp.moneda ? null : e.target.value); }}
+                    className="w-full border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300">
+                    <option value="PEN">PEN (soles)</option><option value="USD">USD (dólares)</option>
+                  </select>
+                  {moneda !== null && (
+                    <>
+                      <p className="text-[11px] text-amber-700">Los importes no se convierten: el total pasará a ser {money(ocp.total, moneda)}.</p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={guardarMoneda} disabled={guardando} className="text-xs bg-purple-600 text-white px-3 py-1 rounded-lg hover:bg-purple-700 disabled:opacity-50">Guardar</button>
+                        <button type="button" onClick={() => { setMoneda(null); setErrorMoneda(""); }} disabled={guardando} className="text-xs border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
+                      </div>
+                    </>
+                  )}
+                  {errorMoneda && <p className="text-xs text-red-500">{errorMoneda}</p>}
                 </dd>
               </div>
             )}
