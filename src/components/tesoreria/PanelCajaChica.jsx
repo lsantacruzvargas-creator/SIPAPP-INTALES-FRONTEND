@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { fetchAuth } from "../../utils/fetchAuth";
+import { fetchAuth, getUsuario } from "../../utils/fetchAuth";
 import { conBloqueo } from "../../utils/bloqueoApi";
 import { formatearFecha, formatearFechaHora, fechaHoyLima } from "../../utils/fecha";
 import { money } from "../../utils/compras";
@@ -23,11 +23,12 @@ export default function PanelCajaChica({ centrosCosto }) {
   const [sel, setSel] = useState("");
   const [vista, setVista] = useState("pendientes");
   const [datos, setDatos] = useState([]);
-  const [modal, setModal] = useState(null); // "gasto" | "arqueo" | "reponer" | {anularGasto} | "anularRend"
+  const [modal, setModal] = useState(null); // "gasto" | "arqueo" | "reponer" | {anularGasto} | {editarGasto} | "anularRend"
   const [form, setForm] = useState({});
   const [error, setError] = useState("");
   const [procesando, setProcesando] = useState(false);
   const { confirmar, dialogo } = useConfirmar();
+  const puedeEditarGasto = ["jefatura", "admin"].includes(getUsuario()?.rol);
   const pedido = useRef(0);
   const [cajasCargadas, setCajasCargadas] = useState(false);
   const [errorCajas, setErrorCajas] = useState("");
@@ -107,6 +108,14 @@ export default function PanelCajaChica({ centrosCosto }) {
   const anularGasto = (motivo) => accion(() => conBloqueo("gastoCajaChica", modal.anularGasto._id, (h) => fetchAuth(`/caja-chica/gastos/${modal.anularGasto._id}/anular`, {
     method: "PATCH", headers: h, body: JSON.stringify({ motivo }),
   })), "No se pudo anular el gasto.");
+  // Egreso por rendir: un gasto se anula como gasto; el pago de un comprobante de compra, como movimiento (el
+  // comprobante vuelve a Por pagar). En ambos casos el dinero regresa a la caja.
+  const anularEgreso = (motivo) => {
+    const m = modal.anularEgreso;
+    return accion(() => (m.gastoCajaChica
+      ? conBloqueo("gastoCajaChica", m.gastoCajaChica, (h) => fetchAuth(`/caja-chica/gastos/${m.gastoCajaChica}/anular`, { method: "PATCH", headers: h, body: JSON.stringify({ motivo }) }))
+      : fetchAuth(`/movimientos-tesoreria/${m._id}/anular`, { method: "PATCH", body: JSON.stringify({ motivo }) })), "No se pudo anular.");
+  };
   const arqueo = () => accion(() => fetchAuth(`/caja-chica/${sel}/arqueos`, { method: "POST", body: JSON.stringify({ efectivo: form.efectivo, observacion: form.observacion || "" }) }), "No se pudo registrar el arqueo.");
   const verRendicion = async (id) => {
     try {
@@ -180,7 +189,7 @@ export default function PanelCajaChica({ centrosCosto }) {
           <table className="w-full text-sm" style={{ minWidth: "820px" }}>
             {vista === "pendientes" && (
               <>
-                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr>{["Fecha", "Comprobante", "Proveedor", "Descripción", "Importe"].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}</tr></thead>
+                <thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr>{["Fecha", "Comprobante", "Proveedor", "Descripción", "Importe", ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-100">
                   {datos.map((m) => (
                     <tr key={m._id}>
@@ -189,9 +198,10 @@ export default function PanelCajaChica({ centrosCosto }) {
                       <td className="px-3 py-2">{m.detalle?.tercero || "—"}</td>
                       <td className="px-3 py-2">{m.detalle?.descripcion}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(m.monto)}</td>
+                      <td className="px-3 py-2 text-right"><button onClick={() => setModal({ anularEgreso: m })} disabled={ocupado} className="text-xs text-red-500 hover:text-red-700 disabled:opacity-40">Anular</button></td>
                     </tr>
                   ))}
-                  {!datos.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-gray-400">{vacio("Nada por rendir")}</td></tr>}
+                  {!datos.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-400">{vacio("Nada por rendir")}</td></tr>}
                 </tbody>
               </>
             )}
@@ -208,7 +218,10 @@ export default function PanelCajaChica({ centrosCosto }) {
                       <td className="px-3 py-2">{g.descripcion}</td>
                       <td className="px-3 py-2">{g.centroCosto?.nombre || "—"}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(g.monto)}</td>
-                      <td className="px-3 py-2 text-right">{!g.anulado && !g.movimiento?.rendicion && <button onClick={() => setModal({ anularGasto: g })} disabled={ocupado} className="text-xs text-red-500 hover:text-red-700 disabled:opacity-40">Anular</button>}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                        {!g.anulado && puedeEditarGasto && <button onClick={() => setModal({ editarGasto: g })} disabled={ocupado} className="text-xs text-purple-700 hover:underline disabled:opacity-40 mr-3">Editar</button>}
+                        {!g.anulado && !g.movimiento?.rendicion && <button onClick={() => setModal({ anularGasto: g })} disabled={ocupado} className="text-xs text-red-500 hover:text-red-700 disabled:opacity-40">Anular</button>}
+                      </td>
                     </tr>
                   ))}
                   {!datos.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-gray-400">{vacio("Sin gastos")}</td></tr>}
@@ -259,6 +272,9 @@ export default function PanelCajaChica({ centrosCosto }) {
 
       {modal === "gasto" && caja && (
         <ModalGastoCaja caja={caja} centrosCosto={centrosCosto} onClose={() => setModal(null)} onGuardado={() => { setModal(null); refrescar(); }} />
+      )}
+      {modal?.editarGasto && caja && (
+        <ModalGastoCaja caja={caja} centrosCosto={centrosCosto} gasto={modal.editarGasto} onClose={() => setModal(null)} onGuardado={() => { setModal(null); refrescar(); }} />
       )}
       {["rendir", "reponer", "arqueo"].includes(modal) && caja && (modal !== "reponer" || res?.rendicionPendiente) && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
@@ -322,6 +338,13 @@ export default function PanelCajaChica({ centrosCosto }) {
         <PromptAccion titulo={`Anular la rendición ${res.rendicionPendiente.codigo}`} label="Motivo" procesando={procesando}
           textoConfirmar="Anular" textoProcesando="Anulando…" peligro error={error}
           onCancelar={() => { setModal(null); setError(""); }} onConfirmar={anularRend} />
+      )}
+      {modal?.anularEgreso && (
+        <PromptAccion procesando={procesando} textoConfirmar="Anular" textoProcesando="Anulando…" peligro error={error}
+          titulo={modal.anularEgreso.gastoCajaChica
+            ? `Anular el gasto ${modal.anularEgreso.detalle?.codigo || ""}: ${money(modal.anularEgreso.monto)} vuelven a la caja`
+            : `Anular el pago de ${modal.anularEgreso.detalle?.comprobante || "este egreso"}: ${money(modal.anularEgreso.monto)} vuelven a la caja${modal.anularEgreso.detalle?.comprobante ? " y el comprobante queda por pagar" : ""}`}
+          label="Motivo" onCancelar={() => { setModal(null); setError(""); }} onConfirmar={anularEgreso} />
       )}
       {modal?.anularGasto && (
         <PromptAccion titulo={`Anular el gasto ${modal.anularGasto.codigo}`} label="Motivo" procesando={procesando}
