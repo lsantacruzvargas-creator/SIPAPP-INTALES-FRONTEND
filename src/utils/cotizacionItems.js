@@ -61,6 +61,7 @@ export const itemDesdeDb = (item) => ({
   otGenerada: item.otGenerada || null,
   ocGenerada: item.ocGenerada || null,
   partidaOC: item.partidaOC || null,
+  uid: item.uid || null,
 });
 
 // Un vínculo llega como id o poblado ({ _id, codigo, … }).
@@ -72,6 +73,7 @@ export const vinculosItem = (item) => ({
   otGenerada: idDe(item.otGenerada),
   ocGenerada: idDe(item.ocGenerada),
   partidaOC: idDe(item.partidaOC),
+  uid: idDe(item.uid),
 });
 
 // Monto sin IGV de cada ítem con el descuento global, escalado a la base de la
@@ -110,11 +112,32 @@ export const indicesLibresOC = (cotizacion) =>
     return acc;
   }, []);
 
-// `bloqueo.indicesFacturados` son posiciones en el orden guardado: se traducen a la partida de cada
-// ítem para que el candado siga al ítem aunque cambie de posición en pantalla.
+// Unidades de cada ítem que cubre una partida de OC: la dueña del ítem (`partidaOC`) lo cubre entero menos
+// las `porciones` que otras partidas de la OC tomaron de él. Copia de Backend/src/utils/partidasOC.js.
+export function lineasDePartida(cotizacion, partida, partidas) {
+  const id = idDe(partida._id);
+  const cedido = new Map();
+  for (const p of partidas || []) {
+    for (const x of p.porciones || []) cedido.set(idDe(x.item), (cedido.get(idDe(x.item)) || 0) + (Number(x.cantidad) || 0));
+  }
+  const propias = new Map((partida.porciones || []).map((x) => [idDe(x.item), Number(x.cantidad) || 0]));
+  return (cotizacion?.items || []).flatMap((item, indice) => {
+    const uid = idDe(item.uid);
+    if (item.partidaOC && idDe(item.partidaOC) === id) {
+      const fuera = uid ? cedido.get(uid) || 0 : 0;
+      const cantidad = fuera ? r2((Number(item.cantidad) || 0) - fuera) : Number(item.cantidad) || 0;
+      return fuera && cantidad === 0 ? [] : [{ item, indice, cantidad, propio: true }];
+    }
+    return uid && propias.get(uid) > 0 ? [{ item, indice, cantidad: propias.get(uid), propio: false }] : [];
+  });
+}
+
+// `bloqueo.indicesFacturados` son posiciones en el orden guardado: se traducen a una clave del ítem (su uid
+// si está repartido entre partidas; si no, su partida) para que el candado lo siga aunque cambie de posición.
+export const claveTomado = (item) => (idDe(item?.uid) ? `u:${idDe(item.uid)}` : idDe(item?.partidaOC) ? `p:${idDe(item.partidaOC)}` : null);
 export const partidasTomadas = (cotizacion) => new Set(
   (cotizacion?.bloqueo?.indicesFacturados || [])
-    .map((i) => idDe(cotizacion.items?.[i]?.partidaOC))
+    .map((i) => claveTomado(cotizacion.items?.[i]))
     .filter(Boolean),
 );
 

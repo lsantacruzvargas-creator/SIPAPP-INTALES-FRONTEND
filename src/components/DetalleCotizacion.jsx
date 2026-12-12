@@ -4,7 +4,7 @@ import { fetchAuth, getUsuario } from "../utils/fetchAuth";
 import { formatearFecha, aInputFecha } from "../utils/fecha";
 import { exportarCotizacionPdf } from "../utils/cotizacionPdf";
 import {
-  calcSubtotal, itemDesdeDb, itemInvalido, idDe, vinculosItem, indicesLibresOC, partidasTomadas, partidaRecibida, infoPartidaItem,
+  calcSubtotal, itemDesdeDb, itemInvalido, idDe, vinculosItem, indicesLibresOC, partidasTomadas, claveTomado, partidaRecibida, infoPartidaItem,
 } from "../utils/cotizacionItems";
 import { estadoComprobanteClase } from "../utils/catalogosSunat";
 import { ocsDeCotizacion, facturasDeCotizacion } from "../utils/facturacionOC";
@@ -150,7 +150,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
     && !cot.anulado && !bloqueada && bloqueo.editando;
   // Lo facturado o en emisión no cambia para nadie, Jefatura incluida (backend: errorEdicionFacturada).
   const tomadas = partidasTomadas(cot);
-  const esTomado = (item) => !!item.partidaOC && tomadas.has(idDe(item.partidaOC));
+  const esTomado = (item) => tomadas.has(claveTomado(item));
   const cabeceraFija = (cot.bloqueo?.indicesFacturados || []).length > 0 || !!cot.bloqueo?.facturada || !!cot.bloqueo?.reservada;
   // Con una partida en una OC vigente la empresa, la moneda y el IGV ya son los de esa OC (FP-22).
   const empresaMonedaFijas = cabeceraFija || !!cot.bloqueo?.enOC;

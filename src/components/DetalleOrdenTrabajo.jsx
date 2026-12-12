@@ -404,52 +404,23 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
   const [confirmandoCrearCotizacion, setConfirmandoCrearCotizacion] = useState(false);
   const [creandoCotizacion, setCreandoCotizacion] = useState(false);
 
+  // El servidor arma la cotización desde la OT (cliente e ítem) y, si la cadena tiene una OC suelta, la anexa
+  // a ella con su moneda y su precio (POST /ordenes-trabajo/:id/cotizacion).
   const crearCotizacion = async () => {
     setCreandoCotizacion(true);
-
-    const body = {
-      numeroDocumento: ot.numeroDocumento,
-      // Si la OT es de una cotización anexada a una OC consolidada, la nueva queda en su misma sub-cadena.
-      numeroDocumentoOriginal: ot.numeroDocumentoOriginal ?? null,
-      titulo: ot.titulo,
-      tipo: "venta",
-      moneda: "PEN",
-      planta: ot.planta,
-      encargado: ot.encargado,
-      numeroGuiaEmision: ot.numeroGuiaEmision,
-      numeroGuiaRemision: ot.numeroGuiaRemision,
-      codigoSap: ot.codigoSap,
-      fechaSalida: ot.fechaSalida,
-      subtotal: 0, igv: 0, total: 0,
-    };
-    if (ot.empresa?._id) body.empresa = ot.empresa._id;
-    if (ot.fechaRecibida) body.fechaRecibida = ot.fechaRecibida;
-
-    const res = await fetchAuth("/cotizaciones", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) { setError(await leerError(res, "Error al crear la cotización.")); setCreandoCotizacion(false); setConfirmandoCrearCotizacion(false); return; }
-    const nueva = await res.json();
-    // Vincular exige el bloqueo de la OT: si otro la está editando (o se cae la red)
-    // la cotización ya existe pero queda suelta — se avisa antes de ir a ella.
-    const vinculo = await bloqueo.fetch(`/ordenes-trabajo/${ot._id}/vincular-cotizacion`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cotizacion: nueva._id }),
-    }).catch(() => null);
+    const res = await bloqueo.fetch(`/ordenes-trabajo/${ot._id}/cotizacion`, { method: "POST" }).catch(() => null);
     setCreandoCotizacion(false);
     setConfirmandoCrearCotizacion(false);
-    if (!vinculo?.ok) {
-      const motivo = vinculo ? (await vinculo.json().catch(() => ({}))).mensaje : "sin conexión con el servidor";
+    if (!res?.ok) { setError(res ? await leerError(res, "Error al crear la cotización.") : "Sin conexión con el servidor."); return; }
+    const { cotizacion, ordenCompraAnexada } = await res.json();
+    if (ordenCompraAnexada) {
       setAvisoVinculo({
-        mensaje: `Se creó la cotización ${nueva.codigo || ""}, pero no se pudo vincular a la OT: ${motivo || "error del servidor"}. Vincúlala desde la OT cuando esté libre.`,
-        cotizacion: nueva,
+        mensaje: `La cotización ${cotizacion.codigo || ""} quedó anexada a la OC ${ordenCompraAnexada}: heredó su moneda y su precio. Desde ahora el monto de la OC sale de la cotización.`,
+        cotizacion,
       });
       return;
     }
-    onNavegar?.({ tipo: "cotizacion", data: nueva });
+    onNavegar?.({ tipo: "cotizacion", data: cotizacion });
   };
 
   const ie = ot.ingresoEquipo;

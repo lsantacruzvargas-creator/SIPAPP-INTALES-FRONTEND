@@ -431,6 +431,8 @@ export default function EmitirGuia() {
           ...(i.esBienNormalizado ? { esBienNormalizado: true } : {}),
           ...(i.codigoProductoGS1 ? { codigoProductoGS1: i.codigoProductoGS1, tipoCodigoProductoGS1: i.tipoCodigoProductoGS1 } : {}),
           ...(i.codigoProductoSunat ? { codigoProductoSunat: i.codigoProductoSunat } : {}),
+          // Línea de un ítem de la OC: el servidor la liga al ítem y valida que no pase de lo pendiente de despacho.
+          ...(i.cotizacion && Number.isInteger(i.indiceItem) ? { cotizacion: i.cotizacion, indiceItem: i.indiceItem } : {}),
         })),
         ...(tipoGuia === "TRANSPORTISTA" ? {
           remitente: { numDoc: remitente.numDoc.trim(), nombre: remitente.nombre.trim(), schemeID: remitente.schemeID },

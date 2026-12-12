@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   itemDesdeDb, vinculosItem, montoAjustadoItem, subtotalPartida, indicesLibresOC,
-  partidasTomadas, partidaRecibida, infoPartidaItem,
+  partidasTomadas, claveTomado, lineasDePartida, partidaRecibida, infoPartidaItem,
 } from "./cotizacionItems.js";
 
 const cot = {
@@ -19,16 +19,16 @@ const cot = {
   total: 531,
 };
 
-test("itemDesdeDb conserva los tres vínculos y vinculosItem los manda como ids", () => {
+test("itemDesdeDb conserva los vínculos y el uid, y vinculosItem los manda como ids", () => {
   const it = itemDesdeDb({
     descripcion: "A", cantidad: 1, precio: 10,
     otGenerada: { _id: "ot1", codigo: "OT-1" },
     ocGenerada: { _id: "oc1", numeroOrden: "450", anulado: false },
-    partidaOC: "p1",
+    partidaOC: "p1", uid: "u1",
   });
   assert.equal(it.partidaOC, "p1");
-  assert.deepEqual(vinculosItem(it), { otGenerada: "ot1", ocGenerada: "oc1", partidaOC: "p1" });
-  assert.deepEqual(vinculosItem({ descripcion: "nuevo" }), { otGenerada: null, ocGenerada: null, partidaOC: null });
+  assert.deepEqual(vinculosItem(it), { otGenerada: "ot1", ocGenerada: "oc1", partidaOC: "p1", uid: "u1" });
+  assert.deepEqual(vinculosItem({ descripcion: "nuevo" }), { otGenerada: null, ocGenerada: null, partidaOC: null, uid: null });
 });
 
 test("subtotalPartida: igual que Backend/src/utils/partidasOC.js", () => {
@@ -48,13 +48,25 @@ test("indicesLibresOC: un ítem con OC anulada vuelve a estar libre", () => {
   assert.deepEqual(indicesLibresOC(null), []);
 });
 
-test("partidasTomadas: traduce las posiciones guardadas a la partida de cada ítem", () => {
+test("partidasTomadas: traduce las posiciones guardadas a la clave de cada ítem (su partida, o su uid si está repartido)", () => {
   const c = {
-    items: [{ partidaOC: "p1" }, { partidaOC: null }, { partidaOC: "p1" }, { partidaOC: "p2" }],
-    bloqueo: { indicesFacturados: [0, 2] },
+    items: [{ partidaOC: "p1" }, { partidaOC: null }, { partidaOC: "p1" }, { partidaOC: "p2" }, { partidaOC: "p2", uid: "u1" }],
+    bloqueo: { indicesFacturados: [0, 2, 4] },
   };
-  assert.deepEqual([...partidasTomadas(c)], ["p1"]);
+  const tomadas = partidasTomadas(c);
+  assert.deepEqual([...tomadas], ["p:p1", "u:u1"]);
+  assert.deepEqual(c.items.map((it) => tomadas.has(claveTomado(it))), [true, false, true, false, true]);
   assert.equal(partidasTomadas({ items: [] }).size, 0);
+});
+
+test("lineasDePartida: la dueña cubre el ítem menos las porciones de las otras partidas", () => {
+  const c = { items: [{ cantidad: 10, partidaOC: "p1", uid: "u1" }, { cantidad: 1, partidaOC: "p2" }, { cantidad: 3, partidaOC: "p3", uid: "u3" }] };
+  const partidas = [{ _id: "p1" }, { _id: "p2", porciones: [{ item: "u1", cantidad: 5 }] }, { _id: "p3", porciones: [{ item: "u1", cantidad: 4 }] }, { _id: "p4", porciones: [{ item: "u3", cantidad: 3 }] }];
+  const de = (i) => lineasDePartida(c, partidas[i], partidas).map((l) => [l.indice, l.cantidad, l.propio]);
+  assert.deepEqual(de(0), [[0, 1, true]]);
+  assert.deepEqual(de(1), [[0, 5, false], [1, 1, true]]);
+  assert.deepEqual(de(2), [[0, 4, false]]);
+  assert.deepEqual(de(3), [[2, 3, false]]);
 });
 
 test("partidaRecibida: la partida libre de la cotización (al anexar, la nueva o la que se amplió)", () => {

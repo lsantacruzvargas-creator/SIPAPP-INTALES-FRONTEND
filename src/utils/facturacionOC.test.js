@@ -208,3 +208,18 @@ test("planQuitarFilas: partida sin filas sale; la que pierde ítems o cantidad s
   assert.deepEqual(planQuitarFilas(orig, [{ ...orig[0], cantidad: "1" }], ["p1"]),
     { partidasOC: ["p1"], divisiones: [{ partida: "p1", items: [{ indice: 0, cantidad: 9 }, { indice: 2, cantidad: 3 }] }] });
 });
+
+test("una partida con unidades parciales de un ítem: la línea sale con esas unidades y recuerda su ítem", () => {
+  const cot = {
+    _id: "cP", titulo: "Bridas", tipo: "venta", moneda: "PEN", total: 1416, igv: 216,
+    items: [{ descripcion: "Brida", cantidad: 10, precio: 100, partidaOC: "p1", ocGenerada: "ocP", uid: "u1" }, { descripcion: "Perno", cantidad: 1, precio: 200, partidaOC: "p2", ocGenerada: "ocP" }],
+  };
+  const oc = {
+    _id: "ocP", numeroOrden: "77", subtotal: 1200, moneda: "PEN",
+    partidas: [{ _id: "p1", cotizacion: "cP", subtotal: 100 }, { _id: "p2", cotizacion: "cP", subtotal: 1100, porciones: [{ item: "u1", cantidad: 9 }] }],
+  };
+  const dueña = prellenadoDesdeOC({ oc, partidas: [oc.partidas[0]], cotizaciones: [cot] });
+  assert.deepEqual(dueña.items.map((i) => [i.descripcion, i.cantidad, i.valorUnitario, i.indiceCot]), [["Brida", 1, 100, 0]]);
+  const resto = prellenadoDesdeOC({ oc, partidas: [oc.partidas[1]], cotizaciones: [cot] });
+  assert.deepEqual(resto.items.map((i) => [i.descripcion, i.cantidad, i.valorUnitario, i.indiceCot]), [["Brida", 9, 100, 0], ["Perno", 1, 200, 1]]);
+});

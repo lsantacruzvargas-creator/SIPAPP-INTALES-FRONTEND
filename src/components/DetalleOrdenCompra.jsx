@@ -5,7 +5,7 @@ import { formatearFecha, fechaHoyLima, aInputFecha } from "../utils/fecha";
 import { costoEn } from "../utils/costos";
 import { estadoComprobanteClase } from "../utils/catalogosSunat";
 import { bloqueadoPorPago } from "../utils/bloqueoPago";
-import { idDe, montoAjustadoItem } from "../utils/cotizacionItems";
+import { idDe, montoAjustadoItem, lineasDePartida } from "../utils/cotizacionItems";
 import ModalDetalleGuia from "./ModalDetalleGuia";
 import ModalReporteCosto from "./ModalReporteCosto";
 import {
@@ -74,6 +74,9 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   const [cotizaciones, setCotizaciones] = useState(null);
   const [errorCotizaciones, setErrorCotizaciones] = useState(false);
   const [partidaExpandida, setPartidaExpandida] = useState(null);
+  // Ítems de la OC con lo pedido, despachado (GRE) y facturado, y sus guías (GET /ordenes-compra/:id/items).
+  const [tablaItems, setTablaItems] = useState(null);
+  const [despachoOpen, setDespachoOpen] = useState(false);
   const [seleccionadas, setSeleccionadas] = useState([]);
   const [partidaADesvincular, setPartidaADesvincular] = useState(null);
   const [desvinculando, setDesvinculando] = useState(false);
@@ -187,7 +190,29 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   // Misma navegación que DetalleOrdenTrabajo.jsx: un ítem por cada OT de la OC.
   // Una OT anulada no se despacha: la GRE solo lleva las vigentes.
   const otsVigentes = ots.filter(o => !o.anulado);
+  // Con ítems, la GRE se arma eligiendo cuántas unidades de cada uno se despachan (hasta lo pendiente).
+  const emitirGREDeItems = (lineas) => {
+    const vigentes = new Set(otsVigentes.map(o => o._id));
+    const deItems = [...new Set(lineas.map(l => l.ordenTrabajo).filter(id => vigentes.has(id)))];
+    const empresa = otsVigentes[0]?.empresa || ordenActual.empresa;
+    const numeroOCCliente = (ordenActual.numeroOrden || "").trim();
+    navigate("/facturacion-electronica/guias/emitir", {
+      state: {
+        prellenarGRE: {
+          items: lineas.map(l => ({ descripcion: l.descripcion, cantidad: l.cantidad, unidad: "NIU", cotizacion: l.cotizacion, indiceItem: l.indice })),
+          destinatario: empresa?.razonSocial
+            ? { schemeID: "6", numDoc: empresa.ruc || "", nombre: empresa.razonSocial || "" }
+            : undefined,
+          ordenesTrabajo: deItems.length ? deItems : otsVigentes.map(o => o._id),
+          ordenCompra: ordenActual._id,
+          ...(numeroOCCliente ? { observaciones: `OC N° ${numeroOCCliente}` } : {}),
+        },
+      },
+    });
+  };
+
   const crearGREDesdeOC = () => {
+    if (tablaItems?.items?.length) return setDespachoOpen(true);
     if (!otsVigentes.length) return;
     const empresa = otsVigentes[0].empresa;
     const numeroOCCliente = (ordenActual.numeroOrden || "").trim();
@@ -212,6 +237,7 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   // Con cotización: las OTs de las cotizaciones de sus partidas (sin partidas, las de su cotización).
   // OC independiente: las OTs que comparten su numeroDocumento (ver POST /ordenes-compra/:id/generar-ot).
   const cargarOTeInformes = (partidasOC = ordenActual.partidas || []) => {
+    fetchAuth(`/ordenes-compra/${orden._id}/items`).then(r => (r.ok ? r.json() : null)).then(setTablaItems).catch(() => {});
     const cotIds = partidasOC.length ? partidasOC.map(p => idDe(p.cotizacion)) : [idDe(orden.cotizacion)];
     fetchAuth("/ordenes-trabajo").then(r => r.ok ? r.json() : null).then(todas => {
       setOtCargada(true);
@@ -400,9 +426,9 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
   const puedeDesvincular = (p) => puedeEditar && !ordenActual.anulado && !bloqueada && !estadoFact?.bloqueada && sinFacturar(p)
     && (idDe(p.cotizacion) !== cotId || partidas.filter(x => idDe(x.cotizacion) === cotId).length > 1);
   const hayColumnaDesvincular = partidas.some(puedeDesvincular);
-  const itemsDePartida = (p) => (cotizaciones?.[idDe(p.cotizacion)]?.items || [])
-    .map((item, idx) => ({ item, idx }))
-    .filter(e => idDe(e.item.partidaOC) === String(p._id));
+  // Una partida puede cubrir solo parte de las unidades de un ítem (facturación parcial).
+  const itemsDePartida = (p) => lineasDePartida(cotizaciones?.[idDe(p.cotizacion)], p, partidas)
+    .map(l => ({ item: l.item, idx: l.indice, cantidad: l.cantidad }));
   const otsDeCotizacion = (id) => todasOTs
     .filter(o => !o.ordenPadre && idDe(o.cotizacion) === id)
     .map(o => o.numeroOT || o.codigo);
@@ -813,12 +839,115 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
           </section>
         </div>
 
+        {tablaItems?.items?.length > 0 && (
+          <div className="max-w-6xl mx-auto px-8 pb-8 space-y-8">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="flex items-center gap-2 px-6 py-4 border-b border-gray-100">
+                <span className="w-1.5 h-5 rounded-full bg-indigo-500" />
+                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Ítems de la orden de compra</h2>
+                <span className="text-xs text-gray-400">({tablaItems.items.length})</span>
+                {puedeGenerarGRE && !orden.anulado && tablaItems.items.some(f => f.pedido > f.despachado) && (
+                  <button type="button" onClick={() => setDespachoOpen(true)}
+                    className="ml-auto bg-purple-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-purple-700 transition font-medium">
+                    Crear guía de remisión
+                  </button>
+                )}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-500 text-xs uppercase">
+                    <tr>
+                      <th className="px-3 py-3 text-left">Ítem</th>
+                      <th className="px-3 py-3 text-left w-32">N° cotización</th>
+                      <th className="px-3 py-3 text-right w-24">Pedido</th>
+                      <th className="px-3 py-3 text-right w-28">Despachado</th>
+                      <th className="px-3 py-3 text-right w-32">Por despachar</th>
+                      <th className="px-3 py-3 text-right w-28">Facturado</th>
+                      <th className="px-3 py-3 text-right w-32">Por facturar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {tablaItems.items.map(f => {
+                      const porDespachar = r2(f.pedido - f.despachado);
+                      const porFacturar = r2(f.pedido - f.facturado - f.enEmision);
+                      return (
+                        <tr key={`${f.cotizacion}:${f.indice}`} className="align-top">
+                          <td className="px-3 py-3 text-gray-800">{f.descripcion}</td>
+                          <td className="px-3 py-3 font-mono text-sm text-sky-700 whitespace-nowrap">{f.codigoCotizacion || "—"}</td>
+                          <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">{f.pedido} {f.unidad}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">{f.despachado}</td>
+                          <td className={`px-3 py-3 text-right tabular-nums font-semibold ${porDespachar > 0 ? "text-purple-700" : "text-gray-400"}`}>{porDespachar}</td>
+                          <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">
+                            {f.facturado}
+                            {f.enEmision > 0 && <span className="block text-[11px] text-amber-600">{f.enEmision} en emisión</span>}
+                          </td>
+                          <td className={`px-3 py-3 text-right tabular-nums font-semibold ${porFacturar > 0 ? "text-blue-700" : "text-gray-400"}`}>{porFacturar}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="flex items-center gap-2 px-6 py-4 border-b border-gray-100">
+                <span className="w-1.5 h-5 rounded-full bg-purple-500" />
+                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Guías emitidas</h2>
+                <span className="text-xs text-gray-400">({tablaItems.guias.length})</span>
+              </div>
+              {tablaItems.guias.length === 0 ? (
+                <p className="px-6 py-4 text-sm text-gray-400">Todavía no se emitió ninguna guía desde esta orden de compra.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-gray-500 text-xs uppercase">
+                      <tr>
+                        <th className="px-3 py-3 text-left w-36">Guía</th>
+                        <th className="px-3 py-3 text-left w-32">Fecha</th>
+                        <th className="px-3 py-3 text-left w-32">Estado</th>
+                        <th className="px-3 py-3 text-left">Ítems despachados</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {tablaItems.guias.map(g => {
+                        const completa = gres.find(x => x._id === g._id);
+                        return (
+                          <tr key={g._id} className="align-top">
+                            <td className="px-3 py-3 font-mono text-sm whitespace-nowrap">
+                              {completa ? (
+                                <button type="button" onClick={() => setGuiaDetalle(completa)} className="text-purple-700 hover:underline">{g.codigo}</button>
+                              ) : <span className="text-purple-700">{g.codigo}</span>}
+                            </td>
+                            <td className="px-3 py-3 text-gray-600 whitespace-nowrap">{formatearFecha(g.fechaEmision)}</td>
+                            <td className="px-3 py-3"><Chip className={estadoComprobanteClase(g.estado)}>{g.estado}</Chip></td>
+                            <td className="px-3 py-3">
+                              <ul className="space-y-0.5">
+                                {g.items.map((it, i) => (
+                                  <li key={i} className="flex justify-between gap-4 text-gray-700">
+                                    <span className="min-w-0">{it.descripcion}</span>
+                                    <span className="tabular-nums text-gray-500 whitespace-nowrap">{it.cantidad} {it.unidad}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {conPartidas && (
           <div className="max-w-6xl mx-auto px-8 pb-8">
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="flex items-center gap-2 px-6 py-4 border-b border-gray-100">
                 <span className="w-1.5 h-5 rounded-full bg-sky-500" />
-                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Partidas</h2>
+                <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Facturación por partidas</h2>
                 <span className="text-xs text-gray-400">({partidas.length})</span>
                 {hayCheck && motivoNoFacturar && (
                   <span className="ml-auto text-xs text-red-600">{motivoNoFacturar}</span>
@@ -915,14 +1044,15 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
                                   <p className="text-xs text-gray-500">Ningún ítem de la cotización está asignado a esta partida.</p>
                                 ) : (
                                   <ul className="divide-y divide-gray-200 text-sm">
-                                    {itemsP.map(({ item, idx: iIdx }) => (
+                                    {itemsP.map(({ item, idx: iIdx, cantidad }) => (
                                       <li key={iIdx} className="flex items-start justify-between gap-4 py-1.5">
                                         <span className="text-gray-700 min-w-0">
                                           <span className="text-gray-400 mr-1.5">{iIdx + 1}.</span>{item.descripcion}
                                         </span>
                                         <span className="text-xs text-gray-500 tabular-nums whitespace-nowrap shrink-0">
-                                          {item.cantidad} {item.unidad}
-                                          {puedeVerPrecios && <span className="ml-3 text-sm text-gray-700">{money(montoAjustadoItem(cotP, item), orden.moneda)}</span>}
+                                          {cantidad} {item.unidad}
+                                          {cantidad !== Number(item.cantidad) && <span className="text-gray-400"> de {item.cantidad}</span>}
+                                          {puedeVerPrecios && <span className="ml-3 text-sm text-gray-700">{money(montoAjustadoItem(cotP, { ...item, cantidad }), orden.moneda)}</span>}
                                         </span>
                                       </li>
                                     ))}
@@ -995,6 +1125,15 @@ export default function DetalleOrdenCompra({ orden, onClose, onGuardada, factura
         <ModalDetalleGuia guia={guiaDetalle} onClose={() => setGuiaDetalle(null)} />
       )}
 
+      {despachoOpen && (
+        <ModalDespacho
+          items={tablaItems.items}
+          orden={ordenActual}
+          onClose={() => setDespachoOpen(false)}
+          onConfirmar={(lineas) => { setDespachoOpen(false); emitirGREDeItems(lineas); }}
+        />
+      )}
+
       {reporteOpen && (
         <ModalReporteCosto
           costos={costos}
@@ -1023,6 +1162,71 @@ function sumarCostos(lista) {
     consumido: sumarMapa("consumido"),
     costoTotal: r2(lista.reduce((s, c) => s + (Number(c.costoTotal) || 0), 0)),
   };
+}
+
+// Qué se despacha en la guía: unidades de cada ítem de la OC, hasta lo que falta despachar. En 0 el ítem no va.
+function ModalDespacho({ items, orden, onClose, onConfirmar }) {
+  const pendientes = items.map(f => ({ ...f, pendiente: r2(f.pedido - f.despachado) })).filter(f => f.pendiente > 0);
+  const [cantidades, setCantidades] = useState(() => Object.fromEntries(pendientes.map(f => [`${f.cotizacion}:${f.indice}`, String(f.pendiente)])));
+  const [error, setError] = useState("");
+
+  const confirmar = () => {
+    const lineas = [];
+    for (const f of pendientes) {
+      const cantidad = Number(cantidades[`${f.cotizacion}:${f.indice}`]) || 0;
+      if (cantidad < 0 || cantidad > f.pendiente) return setError(`«${f.descripcion}»: la cantidad debe estar entre 0 y ${f.pendiente}.`);
+      if (cantidad > 0) lineas.push({ ...f, cantidad });
+    }
+    if (!lineas.length) return setError("Indica al menos un ítem con cantidad mayor a 0.");
+    onConfirmar(lineas);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-gray-100">
+          <h3 className="text-base font-bold text-gray-800">Crear guía de remisión</h3>
+          <p className="text-xs text-gray-500">
+            Elige cuántas unidades de cada ítem de la OC {orden.numeroOrden || orden.codigo} van en esta guía. Lo que no despaches queda pendiente.
+          </p>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-2">
+          {pendientes.length === 0 ? (
+            <p className="text-sm text-gray-500">Todos los ítems de la orden de compra ya están despachados.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-[1fr_6rem_6rem_7rem] gap-2 text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+                <span>Ítem</span><span className="text-right">Pedido</span><span className="text-right">Pendiente</span><span>En esta guía</span>
+              </div>
+              {pendientes.map(f => {
+                const clave = `${f.cotizacion}:${f.indice}`;
+                return (
+                  <div key={clave} className="grid grid-cols-[1fr_6rem_6rem_7rem] gap-2 items-center">
+                    <span className="text-sm text-gray-800">{f.descripcion}</span>
+                    <span className="text-sm text-gray-500 text-right tabular-nums">{f.pedido}</span>
+                    <span className="text-sm text-gray-700 text-right tabular-nums font-semibold">{f.pendiente}</span>
+                    <input type="number" min="0" max={f.pendiente} step="any" value={cantidades[clave]}
+                      onChange={(e) => setCantidades(prev => ({ ...prev, [clave]: e.target.value }))} className={INP} />
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3">
+          {error && <p className="text-xs text-red-500 mr-auto">{error}</p>}
+          <button type="button" onClick={onClose}
+            className="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button type="button" onClick={confirmar} disabled={!pendientes.length}
+            className="text-sm px-5 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700 disabled:opacity-60">
+            Continuar a la guía
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const itemOTVacio = (titulo = "") => ({ _key: Date.now() + Math.random(), titulo, cantidad: "1", diasEntrega: "" });

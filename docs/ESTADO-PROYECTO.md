@@ -133,6 +133,64 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 
 ## 5. Pendientes
 
+**Hecho (2026-12-12, sin commit) — La cotización ya no se parte al facturar parcial; la OC lleva despachado y facturado por ítem**
+(decisiones del usuario 2026-12-12: «no quiero manchar la coti con las particiones sea por GRE o CPE»; la GRE y el CPE
+nacen de la OC, cada uno con sus unidades; tope en ambos = lo pedido en la OC; las cotizaciones ya partidas se dejan.)
+- **Porciones.** `OrdenCompra.partidas[].porciones: [{ item: uid, cantidad }]` + `Cotizacion.items[].uid`. La partida
+  dueña de un ítem (`items[].partidaOC`) lo cubre entero menos las porciones que otras partidas de la OC tomaron de él
+  (`lineasDePartida`, `subtotalDePartida`, `montoPorcion` en `utils/partidasOC.js`; copia de `lineasDePartida` en
+  `Frontend/src/utils/cotizacionItems.js`). La dueña resta porción por porción: la suma de partidas no cambia.
+- `POST /ordenes-compra/:id/partidas/:pid/dividir` ya no parte el ítem: crea la partida nueva con porciones. Solo
+  escribe en la cotización campos de sistema (`uid`, o `partidaOC` si el ítem sale entero). Una partida con porciones
+  se puede volver a dividir. Quitar una partida con porciones devuelve las unidades a la dueña (no si la dueña está
+  facturada); la dueña con unidades repartidas no se quita.
+- Cotización: un ítem con unidades facturadas en cualquier partida queda bloqueado entero (`bloqueoDeCotizacion`
+  recibe `estadosPorUid`); su cantidad no puede bajar de lo repartido (`heredarCotizacionAPartidas` → 400). El PUT
+  exige que el ítem con uid vuelva con su uid (`itemsConVinculos`): el frontend lo manda en `vinculosItem`.
+- **GRE por ítems de la OC.** `GuiaRemision.items[].cotizacion/itemUid`. `utils/itemsOC.js`: `itemsDeOC` (pedido,
+  despachado, facturado, en emisión por ítem + guías vigentes; no cuentan RECHAZADO/ERROR/ANULADO ni demo) y
+  `prepararDespachoOC` (liga cada línea `{ cotizacion, indiceItem }` a su ítem, le asigna uid y rechaza si pasa de lo
+  pendiente) antes de consumir el correlativo en `POST /guias`. `GET /ordenes-compra/:id/items`.
+- Detalle de OC: tablas «Ítems de la orden de compra» (pedido / despachado / por despachar / facturado / por facturar),
+  «Guías emitidas» y «Facturación por partidas»; «Crear guía de remisión» abre `ModalDespacho` (unidades por ítem).
+  Una OC sin ítems de cotización (suelta, o cotización sin ítems) sigue con la GRE por OT, sin tope.
+- El tope del CPE lo da la partida (la factura no pasa de sus unidades ni de su monto). Para facturar parte se sigue
+  eligiendo la partida y bajando cantidades en Emitir CPE.
+- Sin cubrir: dos GRE simultáneas del mismo ítem no se serializan (la validación no toma candado); una GRE emitida
+  antes de este cambio no descuenta (no tiene `itemUid`). Sin probar en la app (solo tests).
+- Tests: `partidasOC.test.js` (división por porciones), `itemsOC.test.js`, `Frontend cotizacionItems/facturacionOC`.
+
+**Hecho (2026-12-11, sin commit) — La OC nueva sin cotización pide ítems y crea su cotización y sus OT**
+(decisión del usuario: «al crear la OC pide por ítems: descripción, cantidad, días, precio sin IGV; con esos datos se
+crea la cotización y la OT».)
+- `POST /ordenes-compra` con `items[]` (`crearOCConItems`): cotización + OC con una partida que cubre todos los ítems
+  en una transacción; después una OT por ítem, en serie, ligada a su ítem (`otGenerada`). Empresa obligatoria; título
+  vacío = descripción del primer ítem. Administración (asistente) no manda precio: ítems en 0.
+- Sin `items` la ruta sigue creando la OC suelta: la usa «Crear factura» (`ModalCrearFactura`) y quedan las OC
+  sueltas anteriores, para las que sigue «Crear cotización» en la OT (entrada de arriba).
+- `ModalCrearOrdenCompra`: tabla de ítems en lugar del subtotal a mano (el subtotal se calcula).
+- Sin decidir: marcar estas cotizaciones como automáticas, la importación de OC por Excel (sigue creando OC sueltas) y
+  ocultar «Agregar OTs» en la OC (crea OT sin ítem en la cotización). Test: `Backend/test/ocConItems.test.js`.
+- Datos anteriores: `node src/scripts/ligarCotizacionesAOCSueltas.js` (simulación por defecto; `--aplicar`,
+  `--moneda-de-oc`) liga a su OC suelta la cotización de la cadena cuando no hay ambigüedad (una OC sin facturar, una
+  cotización sin OC, misma empresa, base = subtotal de la OC) y lista el resto en «Revisar a mano». **No se corrió en
+  producción**: falta el OK del usuario tras ver la simulación. Test: `Backend/test/ligarCotizacionesAOCSueltas.test.js`.
+
+**Hecho (2026-12-11, sin commit) — Cotización creada desde la OT: hereda el ítem de la OT y nace anexada a la OC suelta**
+(pedido del usuario: en el sentido OC → OT → cotización la factura se prellenaba con 1 und por el subtotal de la OC.)
+- Causa: «Crear cotización» en la OT solo ligaba la cotización a la OT; la OC quedaba sin cotización ni partidas y
+  `prellenadoDesdeOC` caía en la línea única (cantidad 1). Además la cotización nacía siempre en PEN.
+- `POST /ordenes-trabajo/:id/cotizacion` (roles de POST /cotizaciones; con el bloqueo de la OT) reemplaza al par
+  POST /cotizaciones + `vincular-cotizacion` del frontend. La cotización nace con un ítem de la OT (título, sub ítems,
+  imágenes, cantidad, días, `otGenerada`), cliente, planta, contacto, y la moneda de la OC vigente única de la cadena.
+- Si esa OC es suelta (sin cotización ni partidas), sin facturar ni reservar, de la misma empresa, la OT es la única OT
+  padre vigente de la cadena, no hay otra cotización vigente y el rol edita OC (planner no): precio = subtotal OC ÷
+  cantidad (6 decimales, solo si la línea vuelve a sumar el subtotal) y la OC pasa a tener `cotizacion` + una partida
+  con su mismo subtotal (candado de OC + transacción). Desde ahí rige la regla de partidas: el monto de la OC sale de
+  la cotización.
+- Con varias OT en la cadena no se anexa ni se pone precio (no hay cómo repartir el subtotal): **decisión pendiente del
+  usuario**. Test: `Backend/test/cotizacionDesdeOT.test.js`.
+
 **Hecho (2026-12-11, sin commit) — Conciliar una venta «Solo en SIRE» anexándola a una OC (factura emitida fuera del sistema)**
 (pedido del usuario: facturas emitidas en el portal de SUNAT no tenían cómo entrar a la cadena ni a Por cobrar.)
 - `POST /facturas/desde-sire` (roles admin, jefatura, contador, tesorero — decisión del usuario), body

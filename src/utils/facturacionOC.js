@@ -1,5 +1,5 @@
 import { r2 } from "./redondeo.js";
-import { idDe, precioConDescuento } from "./cotizacionItems.js";
+import { idDe, precioConDescuento, lineasDePartida } from "./cotizacionItems.js";
 import { itemVacioComprobante, precioUnitarioDesdeValor, calcularLineaComprobante } from "./catalogosSunat.js";
 
 // OC que todavía se puede facturar entera fuera de la emisión por partidas: legado (sin partidas), sin
@@ -103,7 +103,8 @@ export function prellenadoDesdeOC({ oc, partidas, cotizaciones }) {
     const cot = cotDe(p.cotizacion);
     const monto = r2(Number(p.subtotal) || 0);
     // Cada línea recuerda su ítem de la cotización: al quitar filas, Emitir CPE pasa esos ítems a otra partida.
-    const deLaPartida = (cot?.items || []).flatMap((it, indiceCot) => (idDe(it.partidaOC) === idDe(p._id) ? [{ it, indiceCot }] : []));
+    // Con las unidades que la partida cubre de cada ítem, que pueden ser menos que las del ítem (facturación parcial).
+    const deLaPartida = lineasDePartida(cot, p, oc.partidas).map((l) => ({ it: { ...l.item, cantidad: l.cantidad }, indiceCot: l.indice }));
     const lineas = lineasDeItems(deLaPartida.map((x) => x.it), cot, unidad)
       .map((l, k) => ({ ...l, partidaOC: idDe(p._id), indiceCot: deLaPartida[k].indiceCot }));
     items = lineas.length && cuadran(lineas, monto)

@@ -10,6 +10,8 @@ const leerError = async (r, fallback) => {
   return avisoDeRespuesta(r.status, data)?.mensaje || data?.mensaje || fallback;
 };
 const todosLosIndices = (cot) => (cot.items || []).map((_, i) => i);
+const itemVacio = () => ({ _key: Date.now() + Math.random(), descripcion: "", cantidad: "1", diasEntrega: "", precio: "" });
+const subtotalItem = (it) => parseFloat(((Number(it.cantidad) || 0) * (Number(it.precio) || 0)).toFixed(2));
 
 const INP     = "border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full";
 const INP_DIS = "border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 w-full";
@@ -76,6 +78,8 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
     planta: "", personaContacto: "",
     moneda: "PEN",
   });
+  // OC sin cotización: con estos ítems el servidor crea la cotización y una OT por ítem (POST /ordenes-compra).
+  const [items, setItems] = useState(() => [itemVacio()]);
   const [cotVinculada, setCot]   = useState(null);
   const [empresas, setEmpresas]  = useState([]);
   const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
@@ -102,7 +106,12 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
   const simbolo = moneda === "USD" ? "US$" : "S/";
   // Igual que la moneda, la OC hereda `afectoIgv` de su cotización (pre("save") de OrdenCompra).
   const afectoIgv = cotVinculada?.afectoIgv !== false;
-  const calc = calcular(form.subtotal, afectoIgv);
+  const subtotalItems = r2(items.reduce((s, it) => s + subtotalItem(it), 0));
+  const subtotal = cotVinculada ? form.subtotal : subtotalItems;
+  const calc = calcular(subtotal, afectoIgv);
+
+  const cambiarItem = (key, campo, valor) => setItems(prev => prev.map(it => (it._key === key ? { ...it, [campo]: valor } : it)));
+  const quitarItem = (key) => setItems(prev => prev.filter(it => it._key !== key));
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -181,22 +190,31 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
   };
 
   const pedidoSinCotizacion = () => {
-    // Administración no ve/edita el monto — su OC se crea en 0 y un rol con
-    // acceso a precios lo completa después (mismo criterio que cotizaciones).
-    if (!esAsistente && (!form.subtotal || Number(form.subtotal) <= 0)) {
-      return { error: "El subtotal debe ser mayor a 0." };
+    if (!form.empresa) return { error: "Elige la empresa de la lista." };
+    // Administración no ve/edita precios — sus ítems van en 0 y un rol con acceso a
+    // precios los completa después en la cotización (mismo criterio que cotizaciones).
+    const malo = items.findIndex(it => !it.descripcion.trim() || !(Number(it.cantidad) > 0)
+      || !Number.isInteger(Number(it.diasEntrega)) || !(Number(it.diasEntrega) > 0)
+      || (!esAsistente && !(Number(it.precio) > 0)));
+    if (malo !== -1) {
+      return { error: `Ítem ${malo + 1}: completa la descripción, una cantidad mayor a 0, los días (entero mayor a 0)${esAsistente ? "" : " y el precio sin IGV"}.` };
     }
-    const body = {
-      titulo:        form.titulo       || "por definir",
-      numeroOrden:   form.numeroOrden,
-      subtotal:      Number(form.subtotal) || 0,
-      descripcion:   form.descripcion,
-      planta:        form.planta,
-      personaContacto: form.personaContacto,
-      moneda,
+    return {
+      url: "/ordenes-compra",
+      body: {
+        titulo:        form.titulo.trim(),
+        numeroOrden:   form.numeroOrden,
+        descripcion:   form.descripcion,
+        empresa:       form.empresa,
+        planta:        form.planta,
+        personaContacto: form.personaContacto,
+        moneda,
+        items: items.map(it => ({
+          descripcion: it.descripcion.trim(), cantidad: Number(it.cantidad), diasEntrega: Number(it.diasEntrega),
+          ...(esAsistente ? {} : { precio: Number(it.precio) }),
+        })),
+      },
     };
-    if (form.empresa) body.empresa = form.empresa;
-    return { url: "/ordenes-compra", body };
   };
 
   const guardar = async () => {
@@ -214,7 +232,7 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
       const res = cotVinculada ? await conBloqueo("cotizacion", cotVinculada._id, enviar) : await enviar();
       if (res.ok) {
         const data = await res.json();
-        setExito(data.codigo);
+        setExito(data);
         setTimeout(() => onCreada(data), 1800);
       } else {
         setError(await leerError(res, "No se pudo crear la orden de compra."));
@@ -301,7 +319,7 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
               )}
             </div>
             {!form.empresa && busquedaEmpresa.trim() && (
-              <p className="text-[11px] text-amber-600 mt-1">Elige una empresa de la lista; si no, la OC se crea sin empresa.</p>
+              <p className="text-[11px] text-amber-600 mt-1">Elige una empresa de la lista.</p>
             )}
           </div>
 
@@ -341,8 +359,46 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
           <div>
             <label className="text-xs text-gray-500 block mb-1">Título de la orden{cotVinculada && " *"}</label>
             <textarea name="titulo" value={form.titulo} onChange={handleChange} rows={2}
-              placeholder="Descripción del servicio u obra" className={`${INP} resize-y`} />
+              placeholder={cotVinculada ? "Descripción del servicio u obra" : "Si lo dejas vacío, toma la descripción del primer ítem"}
+              className={`${INP} resize-y`} />
           </div>
+
+          {!cotVinculada && (
+            <div>
+              <p className="text-xs text-gray-500 mb-1">Ítems *</p>
+              <p className="text-[11px] text-gray-400 mb-2">Con estos ítems se crean la cotización de la OC y una orden de trabajo por ítem.</p>
+              <div className="space-y-2">
+                <div className={`grid ${esAsistente ? "grid-cols-[1fr_5.5rem_5rem_2rem]" : "grid-cols-[1fr_5.5rem_5rem_7rem_6.5rem_2rem]"} gap-2 text-[11px] font-semibold text-gray-500 uppercase tracking-wide`}>
+                  <span>Descripción</span><span>Cantidad</span><span>Días</span>
+                  {!esAsistente && <><span>Precio sin IGV</span><span className="text-right">Subtotal</span></>}
+                  <span />
+                </div>
+                {items.map((it, i) => (
+                  <div key={it._key} className={`grid ${esAsistente ? "grid-cols-[1fr_5.5rem_5rem_2rem]" : "grid-cols-[1fr_5.5rem_5rem_7rem_6.5rem_2rem]"} gap-2 items-start`}>
+                    <textarea value={it.descripcion} rows={2} placeholder={`Descripción del ítem ${i + 1}`}
+                      onChange={(e) => cambiarItem(it._key, "descripcion", e.target.value)} className={`${INP} resize-y`} />
+                    <input type="number" min="0" step="any" value={it.cantidad}
+                      onChange={(e) => cambiarItem(it._key, "cantidad", e.target.value)} className={INP} />
+                    <input type="number" min="1" step="1" value={it.diasEntrega} placeholder="0"
+                      onChange={(e) => cambiarItem(it._key, "diasEntrega", e.target.value)} className={INP} />
+                    {!esAsistente && (
+                      <>
+                        <input type="number" min="0" step="any" value={it.precio} placeholder="0.00"
+                          onChange={(e) => cambiarItem(it._key, "precio", e.target.value)} className={`${INP} text-right`} />
+                        <p className="text-sm text-gray-600 text-right py-2 tabular-nums">{subtotalItem(it).toFixed(2)}</p>
+                      </>
+                    )}
+                    <button type="button" onClick={() => quitarItem(it._key)} disabled={items.length === 1} title="Quitar ítem"
+                      className="h-9 text-red-500 hover:text-red-700 disabled:text-gray-300 text-lg leading-none">×</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setItems(prev => [...prev, itemVacio()])}
+                  className="text-xs text-blue-600 hover:text-blue-800 underline">
+                  + Agregar ítem
+                </button>
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="text-xs text-gray-500 block mb-1">Moneda</label>
@@ -364,11 +420,9 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
             <div className="bg-gray-50 rounded-xl p-4 grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <label className="text-xs text-gray-500 block mb-1">
-                  Subtotal sin IGV ({simbolo}) *
+                  Subtotal sin IGV ({simbolo})
                 </label>
-                <input type="number" name="subtotal" value={form.subtotal} onChange={handleChange}
-                  readOnly={!!cotVinculada} step="0.01" min="0" placeholder="0.00"
-                  className={cotVinculada ? INP_DIS : INP} />
+                <input value={(Number(subtotal) || 0).toFixed(2)} disabled className={INP_DIS} />
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">{afectoIgv ? "IGV 18%" : "IGV (no afecto)"}</label>
@@ -391,7 +445,10 @@ export default function ModalCrearOrdenCompra({ onClose, onCreada }) {
 
           {exito && (
             <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg px-4 py-3">
-              Orden <strong>{exito}</strong> creada exitosamente.
+              Orden <strong>{exito.codigo}</strong> creada exitosamente
+              {exito.cotizacionCreada
+                ? `, con la cotización ${exito.cotizacionCreada} y ${exito.ordenesTrabajoCreadas.length === 1 ? `la OT ${exito.ordenesTrabajoCreadas[0]}` : `las OT ${exito.ordenesTrabajoCreadas.join(", ")}`}.`
+                : "."}
             </div>
           )}
           {error && <p className="text-xs text-red-500">{error}</p>}
