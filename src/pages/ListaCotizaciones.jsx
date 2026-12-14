@@ -12,6 +12,7 @@ import * as XLSX from "xlsx";
 import { veFacturas, rolDeSesion } from "../utils/roles";
 import { r2 } from "../utils/redondeo";
 import { numerosFacturaPorCadena } from "../utils/facturacionOC";
+import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 
 const MESES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -454,8 +455,23 @@ export default function ListaCotizaciones() {
       </div>
 
       {/* Filtros */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-center">
-        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={SELECT}>
+      <BarraFiltros
+        busqueda={
+          <input name="busqueda" value={filtros.busqueda} onChange={handleFiltro}
+            placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
+            className={`${SELECT} w-full`} />
+        }
+        acciones={<>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
+            {SORTS.map(({ valor, label }) => (
+              <option key={valor} value={valor}>Ordenar: {label}</option>
+            ))}
+          </select>
+          <button onClick={() => { setFiltros(FILTROS_VACIO); setVista("todasLasCotizaciones"); }}
+            className="text-sm text-gray-400 hover:text-gray-700 transition">Limpiar</button>
+        </>}
+      >
+        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={`${SELECT} ${ANCHO_FILTRO}`}>
           <option value="">Toda empresa</option>
           {empresasLista.map((e) => (
             <option key={e._id} value={e._id}>
@@ -463,57 +479,25 @@ export default function ListaCotizaciones() {
             </option>
           ))}
         </select>
-
-         {plantasLista.length > 0 && (
-          <select name="planta" value={filtros.planta} onChange={handleFiltro} className={SELECT}>
-            <option value="">Toda planta</option>
-            {plantasLista.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
-        )}
-
-        <select name="ano" value={filtros.ano} onChange={handleFiltro} className={SELECT}>
-          <option value="">Todos los años</option>
-          {anos.map((a) => (
-            <option key={a} value={a}>{a}</option>
-          ))}
+        <select name="planta" value={filtros.planta} onChange={handleFiltro} disabled={!plantasLista.length}
+          className={`${SELECT} ${ANCHO_FILTRO} disabled:opacity-50`}>
+          <option value="">Toda planta</option>
+          {plantasLista.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-
-        <select name="mes" value={filtros.mes} onChange={handleFiltro} className={SELECT}>
-          <option value="">Todos los meses</option>
-          {MESES.map((m, i) => (
-            <option key={i + 1} value={i + 1}>{m}</option>
-          ))}
+        <select name="ano" value={filtros.ano} onChange={handleFiltro} className={`${SELECT} ${ANCHO_FECHA}`}>
+          <option value="">Todo año</option>
+          {anos.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-
-        <select value={vista} onChange={(e) => setVista(e.target.value)} className={SELECT}>
+        <select name="mes" value={filtros.mes} onChange={handleFiltro} className={`${SELECT} ${ANCHO_FECHA}`}>
+          <option value="">Todo mes</option>
+          {MESES.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
+        </select>
+        <select value={vista} onChange={(e) => setVista(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
           {VISTAS.map(({ valor, label }) => (
             <option key={valor} value={valor}>{label}</option>
           ))}
         </select>
-
-        <input
-          name="busqueda"
-          value={filtros.busqueda}
-          onChange={handleFiltro}
-          placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
-          className={`${SELECT} flex-1 min-w-52`}
-        />
-
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={SELECT}>
-          {SORTS.map(({ valor, label }) => (
-            <option key={valor} value={valor}>Ordenar: {label}</option>
-          ))}
-        </select>
-
-        <button
-          onClick={() => { setFiltros(FILTROS_VACIO); setVista("todasLasCotizaciones"); }}
-          className="text-sm text-gray-400 hover:text-gray-700 transition"
-        >
-          Limpiar
-        </button>
-      </div>
+      </BarraFiltros>
 
       {errorCarga && cotizaciones.length > 0 && (
         <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-5 flex items-center justify-between gap-4">

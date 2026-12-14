@@ -9,6 +9,7 @@ import { DotChip, badgePago, dotPago } from "../components/detalleShared";
 import TablaScroll from "../components/TablaScroll";
 import * as XLSX from "xlsx";
 import { puedeEmitirCpe, rolDeSesion } from "../utils/roles";
+import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 
 const MESES = [
   "Enero","Febrero","Marzo","Abril","Mayo","Junio",
@@ -405,53 +406,55 @@ export default function ListaFacturas() {
       </div>
 
       {/* Filtros */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-center">
-        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={SELECT}>
+      <BarraFiltros
+        busqueda={
+          <input name="busqueda" value={filtros.busqueda} onChange={handleFiltro}
+            placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
+            className={`${SELECT} w-full`} />
+        }
+        acciones={<>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
+            {SORTS.map(({ valor, label }) => (
+              <option key={valor} value={valor}>Ordenar: {label}</option>
+            ))}
+          </select>
+          <button onClick={() => { setFiltros(FILTROS_VACIO); setVista("todas"); }}
+            className="text-sm text-gray-400 hover:text-gray-700 transition">Limpiar</button>
+        </>}
+      >
+        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={`${SELECT} ${ANCHO_FILTRO}`}>
           <option value="">Toda empresa</option>
-          {empresasLista.map(e => (
+          {empresasLista.map((e) => (
             <option key={e._id} value={e._id}>
               {e.alias ? `${e.alias} — ` : ""}{e.razonSocial}
             </option>
           ))}
         </select>
-        {plantasLista.length > 0 && (
-          <select name="planta" value={filtros.planta} onChange={handleFiltro} className={SELECT}>
-            <option value="">Toda planta</option>
-            {plantasLista.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
-        )}
-        <select name="ano" value={filtros.ano} onChange={handleFiltro} className={SELECT}>
-          <option value="">Todos los años</option>
-          {anos.map(a => <option key={a} value={a}>{a}</option>)}
+        <select name="planta" value={filtros.planta} onChange={handleFiltro} disabled={!plantasLista.length}
+          className={`${SELECT} ${ANCHO_FILTRO} disabled:opacity-50`}>
+          <option value="">Toda planta</option>
+          {plantasLista.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-        <select name="mes" value={filtros.mes} onChange={handleFiltro} className={SELECT}>
-          <option value="">Todos los meses</option>
+        <select name="ano" value={filtros.ano} onChange={handleFiltro} className={`${SELECT} ${ANCHO_FECHA}`}>
+          <option value="">Todo año</option>
+          {anos.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+        <select name="mes" value={filtros.mes} onChange={handleFiltro} className={`${SELECT} ${ANCHO_FECHA}`}>
+          <option value="">Todo mes</option>
           {MESES.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
         </select>
-        <select name="estadoPago" value={filtros.estadoPago} onChange={handleFiltro} className={SELECT}>
-          <option value="">Todos los estados</option>
+        <select name="estadoPago" value={filtros.estadoPago} onChange={handleFiltro} className={`${SELECT} ${ANCHO_FILTRO}`}>
+          <option value="">Todo estado de pago</option>
           {ESTADOS_PAGO.map(({ valor, label }) => (
             <option key={valor} value={valor}>{label}</option>
           ))}
         </select>
-        <select value={vista} onChange={(e) => setVista(e.target.value)} className={SELECT}>
+        <select value={vista} onChange={(e) => setVista(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
           <option value="todas">Todas las facturas</option>
           <option value="porCobrar">Facturas por cobrar</option>
           <option value="pagadas">Facturas pagadas</option>
         </select>
-        <input name="busqueda" value={filtros.busqueda} onChange={handleFiltro}
-          placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
-          className={`${SELECT} flex-1 min-w-52`} />
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={SELECT}>
-          {SORTS.map(({ valor, label }) => (
-            <option key={valor} value={valor}>Ordenar: {label}</option>
-          ))}
-        </select>
-        {Object.values(filtros).some(Boolean) && (
-          <button onClick={() => { setFiltros(FILTROS_VACIO); setVista("todas"); }}
-            className="text-sm text-gray-400 hover:text-gray-700 transition">Limpiar</button>
-        )}
-      </div>
+      </BarraFiltros>
 
       {errorCarga && facturas.length > 0 && (
         <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-5 flex items-center justify-between gap-4">

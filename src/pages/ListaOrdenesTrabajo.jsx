@@ -9,6 +9,7 @@ import { ChipEstadoOT, estadoProgresoOT } from "../components/detalleShared";
 import * as XLSX from "xlsx";
 import { veFacturas, rolDeSesion } from "../utils/roles";
 import { numerosFacturaPorCadena } from "../utils/facturacionOC";
+import BarraFiltros, { ANCHO_FILTRO, ANCHO_FECHA } from "../components/BarraFiltros";
 
 const FILTROS_VACIO = { empresa: "", planta: "", busqueda: "", fechaDesde: "", fechaHasta: "" };
 
@@ -502,22 +503,42 @@ export default function ListaOrdenesTrabajo() {
         </div>
       </div>
 
-      {/* Filtros — orden: Ordenar, Estado, Empresa (+ Planta), búsqueda */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-5 flex flex-wrap gap-3 items-center">
-
-        <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setSortDir("desc"); }} className={SELECT}>
-          {SORTS.map(({ valor, label }) => (
-            <option key={valor} value={valor}>Ordenar: {label}</option>
-          ))}
-        </select>
-
-        <select value={filtroEstadoPlanner} onChange={(e) => setFiltroEstadoPlanner(e.target.value)} className={SELECT}>
-          {FILTROS_ESTADO.map((f) => (
-            <option key={f.valor} value={f.valor}>{f.label}</option>
-          ))}
-        </select>
-
-        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={SELECT}>
+      {/* Filtros */}
+      <BarraFiltros
+        busqueda={
+          <input name="busqueda" value={filtros.busqueda} onChange={handleFiltro}
+            placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
+            className={`${SELECT} w-full`} />
+        }
+        acciones={<>
+          <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setSortDir("desc"); }} className={`${SELECT} ${ANCHO_FILTRO}`}>
+            {SORTS.map(({ valor, label }) => (
+              <option key={valor} value={valor}>Ordenar: {label}</option>
+            ))}
+          </select>
+          {/* Botón dedicado (a pedido del usuario) — planner/coordinadora/
+              asistente comparten esta misma vista de OTs, y las 3 lo usan para
+              priorizar por antigüedad en todas las tablas de un solo click. */}
+          <button
+            type="button"
+            onClick={() => {
+              const activo = sortBy === "diasRecibido" && sortDir === "desc";
+              setSortBy(activo ? "fecha" : "diasRecibido");
+              setSortDir("desc");
+            }}
+            className={`px-3 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${
+              sortBy === "diasRecibido" && sortDir === "desc"
+                ? "bg-gray-900 text-white"
+                : "border border-gray-300 text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            Días desde recibido ↓
+          </button>
+          <button onClick={() => { setFiltros(FILTROS_VACIO); setFiltroEstadoPlanner("todos"); }}
+            className="text-sm text-gray-400 hover:text-gray-700 transition">Limpiar</button>
+        </>}
+      >
+        <select name="empresa" value={filtros.empresa} onChange={handleEmpresa} className={`${SELECT} ${ANCHO_FILTRO}`}>
           <option value="">Toda empresa</option>
           {empresasLista.map((e) => (
             <option key={e._id} value={e._id}>
@@ -525,60 +546,25 @@ export default function ListaOrdenesTrabajo() {
             </option>
           ))}
         </select>
-
-        {plantasLista.length > 0 && (
-          <select name="planta" value={filtros.planta} onChange={handleFiltro} className={SELECT}>
-            <option value="">Toda planta</option>
-            {plantasLista.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
-        )}
-
-        <input
-          name="busqueda"
-          value={filtros.busqueda}
-          onChange={handleFiltro}
-          placeholder="Buscar por N° OT, cotización, OC, factura, título, empresa o RUC…"
-          className={`${SELECT} flex-1 min-w-52`}
-        />
-
+        <select name="planta" value={filtros.planta} onChange={handleFiltro} disabled={!plantasLista.length}
+          className={`${SELECT} ${ANCHO_FILTRO} disabled:opacity-50`}>
+          <option value="">Toda planta</option>
+          {plantasLista.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
         <div className="flex items-center gap-1.5">
+          <span className="text-xs text-gray-400">Recibida OC</span>
           <input type="date" name="fechaDesde" value={filtros.fechaDesde} onChange={handleFiltro}
-            className={SELECT} title="Fecha recibida OC desde" />
+            className={`${SELECT} ${ANCHO_FECHA}`} title="Fecha recibida OC desde" />
           <span className="text-gray-400 text-xs">a</span>
           <input type="date" name="fechaHasta" value={filtros.fechaHasta} onChange={handleFiltro}
-            className={SELECT} title="Fecha recibida OC hasta" />
+            className={`${SELECT} ${ANCHO_FECHA}`} title="Fecha recibida OC hasta" />
         </div>
-
-        {/* Botón dedicado (a pedido del usuario) — planner/coordinadora/
-            asistente comparten esta misma vista de OTs, y las 3 lo usan para
-            priorizar por antigüedad en todas las tablas de un solo click. */}
-        <button
-          type="button"
-          onClick={() => {
-            const activo = sortBy === "diasRecibido" && sortDir === "desc";
-            setSortBy(activo ? "fecha" : "diasRecibido");
-            setSortDir("desc");
-          }}
-          className={`px-3 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${
-            sortBy === "diasRecibido" && sortDir === "desc"
-              ? "bg-gray-900 text-white"
-              : "border border-gray-300 text-gray-600 hover:bg-gray-50"
-          }`}
-        >
-          Días desde recibido ↓
-        </button>
-
-        {Object.values(filtros).some(Boolean) && (
-          <button
-            onClick={() => setFiltros(FILTROS_VACIO)}
-            className="text-sm text-gray-400 hover:text-gray-700 transition"
-          >
-            Limpiar
-          </button>
-        )}
-      </div>
+        <select value={filtroEstadoPlanner} onChange={(e) => setFiltroEstadoPlanner(e.target.value)} className={`${SELECT} ${ANCHO_FILTRO}`}>
+          {FILTROS_ESTADO.map((f) => (
+            <option key={f.valor} value={f.valor}>{f.label}</option>
+          ))}
+        </select>
+      </BarraFiltros>
 
       <TablaOTs ocPorNumDoc={ocPorNumDoc} orden={orden}
         titulo={filtroActual.titulo}
