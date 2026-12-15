@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuth, getUsuario, abrirArchivoProtegido } from "../utils/fetchAuth";
 import ImagenProtegida from "./ImagenProtegida";
@@ -84,6 +84,13 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
     observaciones: inicial.observaciones || "",
     estado: inicial.estado || "pendiente",
   });
+  const observacionesRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = observacionesRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [form.observaciones]);
   const navigate = useNavigate();
   const rolActual = getUsuario()?.rol;
   // Supervisor edita los campos de la OT, pero no puede anularla. Igual que
@@ -729,8 +736,8 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
 
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Observaciones</label>
-                <textarea name="observaciones" value={form.observaciones} onChange={handleChange}
-                  rows={3} className={`${INP} resize-none`} />
+                <textarea ref={observacionesRef} name="observaciones" value={form.observaciones} onChange={handleChange}
+                  rows={3} className={`${INP} resize-none overflow-hidden`} />
               </div>
             </div>
 
