@@ -88,6 +88,7 @@ test("cuentasPara filtra la cuenta de detracciones según la parte", () => {
   const detCliente = { tipo: "detraccion", quienDeposita: "cliente" };
   assert.deepEqual(ids(cuentasPara({ cuentas, lado: "compra", concepto: "neto", impuesto: detCliente }).origen), ["bcp", "caja"]);
   assert.deepEqual(ids(cuentasPara({ cuentas, lado: "venta", concepto: "impuesto", impuesto: detCliente }).origen), ["bn"]);
+  assert.deepEqual(ids(cuentasPara({ cuentas, lado: "compra", concepto: "impuesto", impuesto: { tipo: "detraccion" } }).origen), ["bn", "bcp", "caja"]);
   const auto = cuentasPara({ cuentas, lado: "venta", concepto: "impuesto", impuesto: { tipo: "detraccion", quienDeposita: "nosotros" } });
   assert.deepEqual([ids(auto.origen), ids(auto.destino)], [["bcp", "caja"], ["bn"]]);
   assert.deepEqual(cuentasPara({ cuentas, lado: "venta", concepto: "impuesto", impuesto: { tipo: "retencion", quienDeposita: "cliente" } }), { origen: [], destino: [] });

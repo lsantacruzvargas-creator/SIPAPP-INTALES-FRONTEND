@@ -173,6 +173,8 @@ export function cuentasPara({ cuentas, lado, concepto, impuesto, moneda = "PEN" 
   if (tipo === "retencion") return { origen: [], destino: [] };
   if (tipo === "transferencia") return { origen: noBN, destino: bn };
   if (lado === "venta" && concepto === "impuesto" && impuesto?.tipo === "detraccion") return { origen: bn, destino: [] };
+  // El impuesto de una compra (detracción del proveedor, retención a SUNAT) también se paga con los fondos de detracciones.
+  if (lado === "compra" && concepto === "impuesto") return { origen: [...bn, ...noBN], destino: [] };
   return { origen: noBN, destino: [] };
 }
 
