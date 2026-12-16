@@ -118,8 +118,8 @@ Ramas remotas `feature/*` ya mergeadas (se pueden borrar si el usuario lo pide):
 - Roles nuevos `tesorero` y `contador`: ven Tesorería, facturas y comprobantes; **no** emiten ni editan facturas ni su
   impuesto.
 - **Contador = tesorero + lo suyo (decisión del usuario, 2026-12-07):** el contador tiene todos los privilegios del
-  tesorero: **cierra y reabre el mes contable** (`routes/contabilidad/periodos.js`, antes solo el tesorero; el admin
-  sigue sin poder), marca/desmarca una OC como pagada a mano (`PATCH /ordenes-compra/:id/pagada-manual`) y ve Órdenes de
+  tesorero: **cierra y reabre el mes contable** (`routes/contabilidad/periodos.js`, antes solo el tesorero; desde el 2026-12-16
+  también el admin), marca/desmarca una OC como pagada a mano (`PATCH /ordenes-compra/:id/pagada-manual`) y ve Órdenes de
   Compra con precios en solo lectura (toma el bloqueo de `ordenCompra`). Tests: `cierreContable.test.js`, `pagoPartidas.test.js`.
 - Facturas (`GET /facturas`) y comprobantes (`/cpe`): solo admin, jefatura, facturación, tesorero, contador. Los demás
   roles no ven facturación (sin pestañas sin/con factura, sin tarjeta de factura en detalles).
