@@ -209,5 +209,5 @@ export async function generarGuiaPdf(guia) {
     qrX + QR / 2 + 2, qrY + QR + 6, { align: "center" }
   );
 
-  doc.save(nombrePdf(`Guia ${numeroGuia(g)}`, g.destinatario?.nombre));
+  doc.save(nombrePdf(numeroGuia(g), g.destinatario?.nombre));
 }
