@@ -6,6 +6,7 @@ import { arbolCuentas, filtrarPlan, cuentasDeFilasExcel, ELEMENTOS } from "../..
 import { exportarHoja } from "../../utils/exportarTabla";
 import TablaScroll from "../TablaScroll";
 import AvisoAccion from "../AvisoAccion";
+import ConfirmacionAccion from "../ConfirmacionAccion";
 import ModalCuenta from "./ModalCuenta";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
@@ -17,6 +18,8 @@ export default function PanelPlanCuentas({ cuentas, onCambio, puedeEscribir }) {
   const [modal, setModal] = useState(null); // { cuenta } editar | { padre } crear
   const [aviso, setAviso] = useState("");
   const [importando, setImportando] = useState(false);
+  const [aEliminar, setAEliminar] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
 
   const filas = useMemo(
     () => arbolCuentas(filtrarPlan(cuentas, texto, { soloMovimiento, verInactivas })),
@@ -32,6 +35,24 @@ export default function PanelPlanCuentas({ cuentas, onCambio, puedeEscribir }) {
       onCambio();
     } catch {
       setAviso("Error de conexión con el servidor.");
+    }
+  };
+
+  const eliminar = async () => {
+    const c = aEliminar;
+    setEliminando(true);
+    try {
+      const r = await conBloqueo("cuentaContable", c._id, (h) => fetchAuth(`/contabilidad/cuentas/${c._id}`, { method: "DELETE", headers: h }));
+      const d = await r.json().catch(() => ({}));
+      setAEliminar(null);
+      if (!r.ok) return setAviso(d.mensaje || "No se pudo eliminar la cuenta.");
+      onCambio();
+      if (d.avisos?.length) setAviso(d.avisos.join(" "));
+    } catch {
+      setAEliminar(null);
+      setAviso("Error de conexión con el servidor.");
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -125,7 +146,8 @@ export default function PanelPlanCuentas({ cuentas, onCambio, puedeEscribir }) {
                       <>
                         <button onClick={() => setModal({ padre: c })} className="text-xs text-purple-600 hover:underline mr-3">+ Subcuenta</button>
                         <button onClick={() => setModal({ cuenta: c })} className="text-xs text-gray-600 hover:underline mr-3">Editar</button>
-                        <button onClick={() => cambiarActiva(c)} className="text-xs text-gray-500 hover:underline">{c.activa ? "Desactivar" : "Activar"}</button>
+                        <button onClick={() => cambiarActiva(c)} className="text-xs text-gray-500 hover:underline mr-3">{c.activa ? "Desactivar" : "Activar"}</button>
+                        <button onClick={() => setAEliminar(c)} className="text-xs text-red-600 hover:underline">Eliminar</button>
                       </>
                     )}
                   </td>
@@ -138,6 +160,11 @@ export default function PanelPlanCuentas({ cuentas, onCambio, puedeEscribir }) {
       {modal && (
         <ModalCuenta cuenta={modal.cuenta} padre={modal.padre} cuentas={cuentas}
           onClose={() => setModal(null)} onGuardada={(d) => { setModal(null); onCambio(); if (d?.avisos?.length) setAviso(d.avisos.join(" ")); }} />
+      )}
+      {aEliminar && (
+        <ConfirmacionAccion peligro procesando={eliminando} textoConfirmar="Eliminar" textoProcesando="Eliminando…"
+          mensaje={`¿Eliminar la cuenta ${aEliminar.codigo} ${aEliminar.nombre}? Solo se puede si no tiene subcuentas, asientos ni está en uso.`}
+          onCancelar={() => setAEliminar(null)} onConfirmar={eliminar} />
       )}
       {aviso && <AvisoAccion mensaje={aviso} onCerrar={() => setAviso("")} />}
     </div>
