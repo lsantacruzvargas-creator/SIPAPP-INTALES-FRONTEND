@@ -130,11 +130,14 @@ export async function exportarOrdenCompraProveedorPdf(ocp) {
     ["Fecha de entrega", ocp.fechaEntrega ? formatearFecha(ocp.fechaEntrega) : "—"],
     ["Moneda", ocp.moneda === "USD" ? "Dólares (US$)" : "Soles (S/)"],
   ]);
+  const conIgv = ocp.afectoIgv && ocp.preciosConIgv;
   autoTable(doc, {
     ...ESTILO_TABLA,
     startY: y,
-    head: [["#", "Descripción", "Und.", "Cant.", "P. unit.", "Subtotal"]],
-    body: ocp.items.map((it, i) => [i + 1, it.descripcion, it.unidad, it.cantidad, m(it.precioUnitario), m(it.subtotal)]),
+    // Los precios van como los cotizó el proveedor: con IGV si la OC se emitió así.
+    head: [["#", "Descripción", "Und.", "Cant.", conIgv ? "P. unit. con IGV" : "P. unit.", conIgv ? "Importe con IGV" : "Subtotal"]],
+    body: ocp.items.map((it, i) => [i + 1, it.descripcion, it.unidad, it.cantidad,
+      m(conIgv ? it.precioCotizado : it.precioUnitario), m(conIgv ? Math.round(it.cantidad * it.precioCotizado * 100) / 100 : it.subtotal)]),
     columnStyles: {
       0: { cellWidth: 8, halign: "center" }, 2: { cellWidth: 16, halign: "center" }, 3: { cellWidth: 16, halign: "right" },
       4: { cellWidth: 28, halign: "right" }, 5: { cellWidth: 30, halign: "right" },

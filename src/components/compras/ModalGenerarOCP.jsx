@@ -17,6 +17,7 @@ function gruposDesde(lic) {
       razonSocial: p.empresa?.razonSocial || p.razonSocial,
       moneda: p.moneda,
       afectoIgv: true,
+      preciosConIgv: !!p.preciosConIgv,
       formaPago: "Factura a 30 días",
       medioPago: "deposito",
       personaRendicion: "",
@@ -69,6 +70,7 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
           proveedorId: g.proveedorId,
           moneda: g.moneda,
           afectoIgv: g.afectoIgv,
+          preciosConIgv: g.afectoIgv && g.preciosConIgv,
           formaPago: g.formaPago,
           medioPago: g.medioPago,
           personaRendicion: g.medioPago === "rendicion" ? g.personaRendicion.trim() : "",
@@ -100,7 +102,7 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
           <div>
             <h3 className="font-semibold text-gray-800">Generar orden(es) de compra — {licitacion.codigo}</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Una OC por proveedor ganador. Precios unitarios sin IGV.</p>
+            <p className="text-xs text-gray-400 mt-0.5">Una OC por proveedor ganador. Indica en cada una si los precios vienen con o sin IGV.</p>
           </div>
           <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
         </div>
@@ -116,7 +118,8 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
           )}
 
           {grupos.map((g, idx) => {
-            const totales = totalesOCP(g.items, g.afectoIgv);
+            const conIgv = g.afectoIgv && g.preciosConIgv;
+            const totales = totalesOCP(g.items, g.afectoIgv, g.preciosConIgv);
             return (
               <div key={g.proveedorId} className="border border-gray-200 rounded-xl p-4 space-y-3">
                 <p className="font-semibold text-gray-800">{g.razonSocial}</p>
@@ -145,6 +148,14 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
                       {MEDIOS_PAGO_OCP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </label>
+                  {g.afectoIgv && (
+                    <label className="text-xs text-gray-500">Precios cotizados
+                      <select value={g.preciosConIgv ? "con" : "sin"} onChange={(e) => setGrupo(idx, "preciosConIgv", e.target.value === "con")} className={`${INP} w-full mt-1`}>
+                        <option value="sin">Sin IGV</option>
+                        <option value="con">Con IGV</option>
+                      </select>
+                    </label>
+                  )}
                   {g.medioPago === "rendicion" && (
                     <label className="text-xs text-gray-500 md:col-span-2">Quién compra (se le devuelve el total de la OC)
                       <input value={g.personaRendicion} maxLength={120} onChange={(e) => setGrupo(idx, "personaRendicion", e.target.value)}
@@ -163,8 +174,8 @@ export default function ModalGenerarOCP({ licitacion, bloqueo, onClose, onGenera
                       <th className="text-left py-1">Descripción</th>
                       <th className="text-left py-1">Und.</th>
                       <th className="text-right py-1">Cant.</th>
-                      <th className="text-right py-1">P. unit.</th>
-                      <th className="text-right py-1">Subtotal</th>
+                      <th className="text-right py-1">{conIgv ? "P. unit. con IGV" : "P. unit."}</th>
+                      <th className="text-right py-1">{conIgv ? "Importe con IGV" : "Subtotal"}</th>
                     </tr>
                   </thead>
                   <tbody>

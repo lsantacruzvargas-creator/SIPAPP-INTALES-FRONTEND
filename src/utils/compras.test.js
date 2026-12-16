@@ -32,6 +32,10 @@ test("ordenarProveedores pone primero a los que venden más tipos de las líneas
 test("totalesOCP con y sin IGV", () => {
   assert.deepEqual(totalesOCP([{ cantidad: "4", precioUnitario: "10" }]), { subtotal: 40, igv: 7.2, total: 47.2 });
   assert.deepEqual(totalesOCP([{ cantidad: 2, precioUnitario: 50 }], false), { subtotal: 100, igv: 0, total: 100 });
+  const conIgv = [{ cantidad: 3, precioUnitario: 5 }, { cantidad: 3, precioUnitario: 10 }, { cantidad: 1, precioUnitario: 28 }];
+  assert.deepEqual(totalesOCP(conIgv, true, true), { subtotal: 61.86, igv: 11.14, total: 73 });
+  assert.deepEqual(totalesOCP([{ cantidad: 1, precioUnitario: 118 }], false, true), { subtotal: 118, igv: 0, total: 118 });
+  assert.equal(proveedorMasBarato([{ _id: "A", moneda: "PEN", precios: [{ itemId: "i1", precioUnitario: 100 }] }, { _id: "B", moneda: "PEN", preciosConIgv: true, precios: [{ itemId: "i1", precioUnitario: 115 }] }], "i1", 3.8), "B");
 });
 
 test("proveedorMasBarato compara USD convertido a soles", () => {

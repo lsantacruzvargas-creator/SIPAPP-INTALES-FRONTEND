@@ -20,6 +20,7 @@ function borradorDesde(lic) {
     }])),
     proveedores: Object.fromEntries(lic.proveedores.map((p) => [p._id, {
       moneda: p.moneda,
+      preciosConIgv: !!p.preciosConIgv,
       observaciones: p.observaciones || "",
       precios: Object.fromEntries(p.precios.map((x) => [String(x.itemId), String(x.precioUnitario)])),
     }])),
@@ -77,6 +78,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
       proveedores: lic.proveedores.map((p) => ({
         _id: p._id,
         moneda: borrador.proveedores[p._id].moneda,
+        preciosConIgv: borrador.proveedores[p._id].preciosConIgv,
         observaciones: borrador.proveedores[p._id].observaciones,
         precios: Object.entries(borrador.proveedores[p._id].precios).map(([itemId, precioUnitario]) => ({ itemId, precioUnitario })),
       })),
@@ -106,6 +108,7 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
   const comparables = lic.proveedores.map((p) => ({
     _id: p._id,
     moneda: borrador.proveedores[p._id].moneda,
+    preciosConIgv: borrador.proveedores[p._id].preciosConIgv,
     precios: Object.entries(borrador.proveedores[p._id].precios)
       .filter(([, v]) => v !== "")
       .map(([itemId, v]) => ({ itemId, precioUnitario: Number(v) })),
@@ -123,7 +126,8 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
           <div>
             <h3 className="font-semibold text-gray-800">Cuadro comparativo — {lic.codigo}</h3>
             <p className="text-xs text-gray-400 mt-0.5">
-              Precios unitarios sin IGV. El más barato de cada fila se resalta (USD convertido a S/ con TC {catalogos.tipoCambio} solo para comparar).
+              Escribe cada precio como lo cotizó el proveedor e indica si viene con o sin IGV. El más barato de cada fila se resalta
+              (comparado sin IGV; USD convertido a S/ con TC {catalogos.tipoCambio}, solo para comparar).
             </p>
           </div>
           <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
@@ -147,6 +151,11 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
                       <select value={borrador.proveedores[p._id].moneda} onChange={(e) => setProv(p._id, "moneda", e.target.value)} className={INP}>
                         <option value="PEN">S/</option>
                         <option value="USD">US$</option>
+                      </select>
+                      <select value={borrador.proveedores[p._id].preciosConIgv ? "con" : "sin"} title="Cómo vienen los precios en la cotización"
+                        onChange={(e) => setProv(p._id, "preciosConIgv", e.target.value === "con")} className={INP}>
+                        <option value="sin">Sin IGV</option>
+                        <option value="con">Con IGV</option>
                       </select>
                       {/* Enlace: descargar el PDF es solo lectura y el fieldset del cuadro no debe bloquearlo. */}
                       <a href="#" role="button" onClick={(e) => { e.preventDefault(); exportarSolicitudCotizacionPdf(lic, p); }} className="text-[11px] text-purple-600 hover:underline">PDF</a>
@@ -194,10 +203,11 @@ export default function ModalCuadroComparativo({ licitacionId, catalogos, onClos
             </tbody>
             <tfoot>
               <tr className="align-top">
-                <td colSpan={5} className="px-2 py-2 text-xs font-semibold text-gray-600 text-right">Total sin IGV</td>
+                <td colSpan={5} className="px-2 py-2 text-xs font-semibold text-gray-600 text-right">Total cotizado</td>
                 {lic.proveedores.map((p) => (
                   <td key={p._id} className="px-3 py-2 border-l text-sm font-semibold text-gray-800">
                     {money(totalProveedor(p), borrador.proveedores[p._id].moneda)}
+                    <span className="ml-1 text-[11px] font-normal text-gray-400">{borrador.proveedores[p._id].preciosConIgv ? "con IGV" : "sin IGV"}</span>
                   </td>
                 ))}
                 <td className="border-l" />

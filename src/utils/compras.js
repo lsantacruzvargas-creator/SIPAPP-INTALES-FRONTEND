@@ -27,19 +27,27 @@ export function ordenarProveedores(proveedores, tipoArticuloIds) {
   };
 }
 
-export function totalesOCP(items, afectoIgv = true) {
+// Espejo de valorizarOCP del backend. Con preciosConIgv el total sale de los precios cotizados y la base se obtiene
+// dividiendo, para que el total cuadre con la cotización.
+export function totalesOCP(items, afectoIgv = true, preciosConIgv = false) {
+  if (afectoIgv && preciosConIgv) {
+    const total = round2(items.reduce((s, it) => s + round2(Number(it.cantidad || 0) * Number(it.precioUnitario || 0)), 0));
+    const subtotal = round2(total / (1 + IGV));
+    return { subtotal, igv: round2(total - subtotal), total };
+  }
   const subtotal = round2(items.reduce((s, it) => s + Number(it.cantidad || 0) * Number(it.precioUnitario || 0), 0));
   const igv = afectoIgv ? round2(subtotal * IGV) : 0;
   return { subtotal, igv, total: round2(subtotal + igv) };
 }
 
-// USD se convierte a soles SOLO para decidir cuál es más barato.
+// USD se convierte a soles y lo cotizado con IGV se lleva a sin IGV SOLO para decidir cuál es más barato.
 export function proveedorMasBarato(proveedores, itemId, tipoCambio) {
   let mejor = null;
   for (const p of proveedores) {
     const precio = p.precios?.find((x) => idDe(x.itemId) === idDe(itemId))?.precioUnitario;
     if (precio === undefined || precio === null || precio === "") continue;
-    const enSoles = p.moneda === "USD" ? Number(precio) * tipoCambio : Number(precio);
+    const sinIgv = p.preciosConIgv ? Number(precio) / (1 + IGV) : Number(precio);
+    const enSoles = p.moneda === "USD" ? sinIgv * tipoCambio : sinIgv;
     if (!mejor || enSoles < mejor.enSoles) mejor = { id: idDe(p._id), enSoles };
   }
   return mejor?.id ?? null;

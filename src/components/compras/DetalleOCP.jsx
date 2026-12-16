@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { fetchAuth, getUsuario } from "../../utils/fetchAuth";
 import { formatearFecha } from "../../utils/fecha";
-import { money, idDe, etiquetaMedioPago, MEDIOS_PAGO_OCP } from "../../utils/compras";
+import { money, idDe, totalesOCP, etiquetaMedioPago, MEDIOS_PAGO_OCP } from "../../utils/compras";
 import { exportarOrdenCompraProveedorPdf } from "../../utils/compraPdf";
 import ArchivosProveedor from "./ArchivosProveedor";
 import SelectFormaPago from "../SelectFormaPago";
@@ -110,12 +110,16 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
     }
   };
 
+  // Los precios se muestran y se corrigen como se cotizaron: con IGV si la OC se emitió así.
+  const conIgv = ocp.afectoIgv && ocp.preciosConIgv;
+  const precioDe = (it) => (conIgv ? it.precioCotizado : it.precioUnitario);
+
   const guardarPrecios = async () => {
     const items = ocp.items.map((it) => ({ itemId: it._id, precioUnitario: Number(precios[it._id]) }));
     if (ocp.items.some((it) => String(precios[it._id]).trim() === "") || items.some((i) => !Number.isFinite(i.precioUnitario) || i.precioUnitario < 0)) {
       return setErrorPrecios("Indica un precio unitario válido en cada ítem.");
     }
-    const cambiados = items.filter((i, k) => i.precioUnitario !== ocp.items[k].precioUnitario);
+    const cambiados = items.filter((i, k) => i.precioUnitario !== precioDe(ocp.items[k]));
     if (!cambiados.length) return setPrecios(null);
     setGuardando(true);
     setErrorPrecios("");
@@ -135,10 +139,10 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
 
   const m = (v) => money(v, ocp.moneda);
   const r2 = (n) => Math.round(n * 100) / 100;
-  const subtotalDe = (it) => (precios ? r2(it.cantidad * (Number(precios[it._id]) || 0)) : it.subtotal);
-  const subtotalVista = precios ? r2(ocp.items.reduce((s, it) => s + subtotalDe(it), 0)) : ocp.subtotal;
-  const igvVista = precios ? (ocp.afectoIgv ? r2(subtotalVista * 0.18) : 0) : ocp.igv;
-  const totalVista = precios ? r2(subtotalVista + igvVista) : ocp.total;
+  const subtotalDe = (it) => (precios ? r2(it.cantidad * (Number(precios[it._id]) || 0)) : conIgv ? r2(it.cantidad * it.precioCotizado) : it.subtotal);
+  const { subtotal: subtotalVista, igv: igvVista, total: totalVista } = precios
+    ? totalesOCP(ocp.items.map((it) => ({ cantidad: it.cantidad, precioUnitario: precios[it._id] })), ocp.afectoIgv, ocp.preciosConIgv)
+    : ocp;
   const esGanador = (p) => idDe(p.empresa) === idDe(ocp.proveedor);
   // POST de archivos devuelve la licitación entera; acá solo interesan sus proveedores.
   const actualizarLicitacion = (lic) => setOcp((o) => ({ ...o, licitacion: { ...o.licitacion, proveedores: lic.proveedores } }));
@@ -248,8 +252,8 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
                 <th className="text-left py-1">Centro de costo</th>
                 <th className="text-left py-1">OT / SC</th>
                 <th className="text-right py-1">Cant.</th>
-                <th className="text-right py-1">P. unit.</th>
-                <th className="text-right py-1">Subtotal</th>
+                <th className="text-right py-1">{conIgv ? "P. unit. con IGV" : "P. unit."}</th>
+                <th className="text-right py-1">{conIgv ? "Importe con IGV" : "Subtotal"}</th>
               </tr>
             </thead>
             <tbody>
@@ -265,7 +269,7 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
                       <input type="number" min="0" step="any" value={precios[it._id]} disabled={guardando}
                         onChange={(e) => { setErrorPrecios(""); setPrecios({ ...precios, [it._id]: e.target.value }); }}
                         className="w-28 border border-gray-300 rounded-lg px-2 py-0.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-purple-300" />
-                    ) : m(it.precioUnitario)}
+                    ) : m(precioDe(it))}
                   </td>
                   <td className="py-1.5 text-right">{m(subtotalDe(it))}</td>
                 </tr>
@@ -280,7 +284,7 @@ export default function DetalleOCP({ ocpId, onClose, onCambio }) {
                   <button type="button" onClick={() => { setPrecios(null); setErrorPrecios(""); }} disabled={guardando} className="text-xs border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setPrecios(Object.fromEntries(ocp.items.map((it) => [it._id, String(it.precioUnitario)])))}
+                <button type="button" onClick={() => setPrecios(Object.fromEntries(ocp.items.map((it) => [it._id, String(precioDe(it))])))}
                   className="text-xs text-purple-600 hover:underline">Editar precios</button>
               ))}
               {errorPrecios && <p className="text-xs text-red-500">{errorPrecios}</p>}
