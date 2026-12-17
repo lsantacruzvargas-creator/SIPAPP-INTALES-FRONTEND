@@ -530,6 +530,8 @@ export default function EmitirComprobante() {
     }
     for (const item of items) {
       if (!item.descripcion.trim()) return "Todos los ítems deben tener descripción.";
+      const largo = item.descripcion.replace(/\s+/g, " ").trim().length;
+      if (largo > 500) return `La descripción de «${item.descripcion.trim().slice(0, 40)}…» tiene ${largo} caracteres y SUNAT admite hasta 500: acórtala.`;
       if (!item.cantidad || Number(item.cantidad) <= 0) return "La cantidad de cada ítem debe ser mayor a 0.";
       if (item.valorUnitario === "" || Number(item.valorUnitario) < 0) return "El valor unitario de cada ítem debe ser válido.";
       const pendiente = item.indiceCot != null && itemsOC.find((l) => l._key === item._key)?.cantidad;
