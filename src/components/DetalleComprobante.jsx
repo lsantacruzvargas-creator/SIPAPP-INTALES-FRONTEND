@@ -302,6 +302,13 @@ export default function DetalleComprobante({ comprobante, onClose, onCambio }) {
           <DetallePagoCpe c={seleccionado} />
 
           <div className="flex justify-end gap-3 pt-2">
+            {/* Aceptada por SUNAT pero sin su registro interno (falló al crearlo): la misma consulta lo crea. */}
+            {seleccionado.estado === "ACEPTADO" && seleccionado.tipoDoc === "01" && !seleccionado.facturaInterna && seleccionado.environment !== "demo" && (
+              <button onClick={consultarEstado} disabled={consultando}
+                className="border border-amber-300 text-amber-700 px-4 py-2 rounded-lg text-sm hover:bg-amber-50 transition disabled:opacity-50">
+                {consultando ? "Creando…" : "Crear factura interna"}
+              </button>
+            )}
             {(seleccionado.estado === "RECHAZADO" || seleccionado.estado === "ERROR" || seleccionado.estado === "EN_PROCESO") && (
               <button
                 onClick={consultarEstado}
