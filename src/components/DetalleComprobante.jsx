@@ -301,7 +301,7 @@ export default function DetalleComprobante({ comprobante, onClose, onCambio }) {
 
           <DetallePagoCpe c={seleccionado} />
 
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
             {/* Aceptada por SUNAT pero sin su registro interno (falló al crearlo): la misma consulta lo crea. */}
             {seleccionado.estado === "ACEPTADO" && seleccionado.tipoDoc === "01" && !seleccionado.facturaInterna && seleccionado.environment !== "demo" && (
               <button onClick={consultarEstado} disabled={consultando}
