@@ -84,6 +84,12 @@ export function diasCredito(formaPago) {
   return m ? Number(m[1]) : 0;
 }
 
+// N° de factura que Compras anotó al recepcionar ("F001-23850"): solo precarga si es un único comprobante.
+export function serieNumeroDe(texto) {
+  const m = /^\s*([A-Z0-9]{1,4})\s*-\s*0*(\d{1,10})\s*$/i.exec(String(texto || ""));
+  return m ? { serie: m[1].toUpperCase(), numero: m[2] } : {};
+}
+
 export function sumarDias(fechaIso, dias) {
   const [a, m, d] = fechaIso.split("-").map(Number);
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);

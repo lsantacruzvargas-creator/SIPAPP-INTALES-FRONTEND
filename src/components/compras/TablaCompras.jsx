@@ -11,6 +11,7 @@ import DetalleOCP from "./DetalleOCP";
 import ModalCuadroComparativo from "./ModalCuadroComparativo";
 import BadgePrioridad from "./BadgePrioridad";
 import { conBloqueo } from "../../utils/bloqueoApi";
+import { mayusculasAlEscribir, mayusculasAlComponer } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 const fecha = (d) => formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -28,26 +29,32 @@ const celda = (v) => (typeof v === "string" && /^[=+\-@]/.test(v) ? `'${v}` : v)
 const CAMPOS_RECEPCION = [
   { name: "fechaRecepcion", label: "Fecha de recepción", type: "date", requerido: true },
   { name: "receptor", label: "Nombre del receptor", requerido: true, maxLength: 120 },
-  { name: "guiaRecepcion", label: "N° de guía", maxLength: 40 },
-  { name: "facturaRecepcion", label: "N° de factura", maxLength: 40 },
+  { name: "guiaRecepcion", label: "N° de guía", maxLength: 40, placeholder: "T001-55" },
 ];
+const INPUT_RECEPCION = "mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400";
 
 // Mismo modal que «Marcar como recepcionado» de comprabasico. `onConfirmar`
 // devuelve un mensaje de error o null.
 function ModalRecepcion({ cantidad, onCancelar, onConfirmar }) {
-  const [form, setForm] = useState({ fechaRecepcion: fechaHoyLima(), receptor: "", guiaRecepcion: "", facturaRecepcion: "" });
+  const [form, setForm] = useState({ fechaRecepcion: fechaHoyLima(), receptor: "", guiaRecepcion: "", serieFactura: "", numeroFactura: "" });
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    const limpio = name === "serieFactura" ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : name === "numeroFactura" ? value.replace(/\D/g, "") : value;
+    setForm({ ...form, [name]: limpio });
+  };
 
   const confirmar = async () => {
     const faltante = CAMPOS_RECEPCION.find((c) => c.requerido && !String(form[c.name] ?? "").trim());
     if (faltante) return setError(`${faltante.label} es obligatorio.`);
     if (form.fechaRecepcion > fechaHoyLima()) return setError("La fecha no puede ser posterior a hoy.");
+    const { serieFactura, numeroFactura, ...datos } = form;
+    if (!serieFactura !== !numeroFactura) return setError("Completa la serie y el número de la factura, o deja ambos vacíos.");
     setError("");
     setGuardando(true);
     try {
-      const msg = await onConfirmar(form);
+      const msg = await onConfirmar({ ...datos, facturaRecepcion: serieFactura ? `${serieFactura}-${numeroFactura}` : "" });
       if (msg) setError(msg);
     } finally {
       setGuardando(false);
@@ -56,7 +63,7 @@ function ModalRecepcion({ cantidad, onCancelar, onConfirmar }) {
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4" onChangeCapture={mayusculasAlEscribir} onCompositionEndCapture={mayusculasAlComponer}>
         <div>
           <h3 className="font-semibold text-gray-800">Marcar como recepcionado</h3>
           <p className="text-sm text-gray-500 mt-0.5">{cantidad} orden(es) de compra seleccionada(s).</p>
@@ -66,10 +73,17 @@ function ModalRecepcion({ cantidad, onCancelar, onConfirmar }) {
             <label key={c.name} className="block">
               <span className="text-xs font-medium text-gray-600">{c.label}{c.requerido ? " *" : " (opcional)"}</span>
               <input type={c.type || "text"} name={c.name} value={form[c.name]} onChange={handleChange}
-                max={c.type === "date" ? fechaHoyLima() : undefined} maxLength={c.maxLength}
-                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                max={c.type === "date" ? fechaHoyLima() : undefined} maxLength={c.maxLength} placeholder={c.placeholder}
+                className={INPUT_RECEPCION} />
             </label>
           ))}
+          <div>
+            <span className="text-xs font-medium text-gray-600">Factura (opcional)</span>
+            <div className="grid grid-cols-3 gap-2">
+              <input name="serieFactura" value={form.serieFactura} onChange={handleChange} maxLength={4} placeholder="Serie (F001)" aria-label="Serie de la factura" className={INPUT_RECEPCION} />
+              <input name="numeroFactura" value={form.numeroFactura} onChange={handleChange} maxLength={8} inputMode="numeric" placeholder="Número (23850)" aria-label="Número de la factura" className={`${INPUT_RECEPCION} col-span-2`} />
+            </div>
+          </div>
         </div>
         {error && <p className="text-xs text-red-500">{error}</p>}
         <div className="flex justify-end gap-2">

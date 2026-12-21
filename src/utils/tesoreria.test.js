@@ -4,7 +4,7 @@ import {
   calcularImpuesto, partes, tipoMovimientoEsperado, sugerirImpuesto, impuestoVentaPorDefecto, etiquetaImpuesto,
   diasCredito, sumarDias, vencimientoDe, semaforo, filtrarFacturas, FILTROS_TESORERIA, totalesMovimientos, cuentasPara, periodoDeMes, fechaIsoTexto, esPagoAntiguo, avisoMoneda, diasEntre,
   CONCEPTOS_MANUALES, etiquetaConceptoManual, textoCuenta, referenciaMovimiento,
-  estadoTcComprobante, tcValido, fechaConsultableTc, TIPOS_COMPROBANTE_COMPRA, creditoFiscalDe, etiquetaComprobante, vistaPreviaNota, origenesPosibles, partesDeMovimiento,
+  estadoTcComprobante, tcValido, fechaConsultableTc, TIPOS_COMPROBANTE_COMPRA, creditoFiscalDe, etiquetaComprobante, vistaPreviaNota, origenesPosibles, partesDeMovimiento, serieNumeroDe,
 } from "./tesoreria.js";
 
 test("calcularImpuesto replica al backend: detracción entera en soles y retención 3 %", () => {
@@ -369,4 +369,12 @@ test("partesDeMovimiento: una cuota no ofrece cobrar más de lo que queda del ne
     cuotas: [{ _id: "c1", numero: 1, monto: 590, montoPagado: 590 }, { _id: "c2", numero: 2, monto: 590, montoPagado: 0 }],
   };
   assert.deepEqual(partesDeMovimiento({ lado: "venta", documento: d }).map((p) => p.saldo), [0, 448, 142]);
+});
+
+test("serieNumeroDe separa la factura anotada en la recepción; texto libre o varias facturas no precargan", () => {
+  assert.deepEqual(serieNumeroDe("FF02-42838"), { serie: "FF02", numero: "42838" });
+  assert.deepEqual(serieNumeroDe(" e001 - 0008719 "), { serie: "E001", numero: "8719" });
+  assert.deepEqual(serieNumeroDe("F001-1101, F001-1102"), {});
+  assert.deepEqual(serieNumeroDe("pendiente"), {});
+  assert.deepEqual(serieNumeroDe(""), {});
 });

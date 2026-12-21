@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { fetchAuth, uploadAuth } from "../../utils/fetchAuth";
 import { fechaHoyLima, aInputFecha } from "../../utils/fecha";
 import { money, round2, nombreEmpresa, idDe } from "../../utils/compras";
-import { calcularImpuesto, partes, sugerirImpuesto, diasCredito, sumarDias, diasEntre, CODIGOS_DETRACCION, estadoTcComprobante, tcValido, fechaConsultableTc, TIPOS_COMPROBANTE_COMPRA, creditoFiscalDe, cuentasPara, avisoMoneda, vistaPreviaNota, origenesPosibles, etiquetaComprobante, precargaDesdeSire, admiteRetencionIgv, textoCuenta } from "../../utils/tesoreria";
+import { calcularImpuesto, partes, sugerirImpuesto, diasCredito, sumarDias, diasEntre, CODIGOS_DETRACCION, estadoTcComprobante, tcValido, fechaConsultableTc, TIPOS_COMPROBANTE_COMPRA, creditoFiscalDe, cuentasPara, avisoMoneda, vistaPreviaNota, origenesPosibles, etiquetaComprobante, precargaDesdeSire, admiteRetencionIgv, textoCuenta, serieNumeroDe } from "../../utils/tesoreria";
 import { conBloqueo } from "../../utils/bloqueoApi";
 import { enviarConSobregiro } from "../../utils/sobregiro";
 import useConfirmar from "../../hooks/useConfirmar";
@@ -19,6 +19,8 @@ function desdeOCP(o, fechaEmision) {
     subtotal: String(o.saldoPorFacturar), hayServicios: !!o.hayServicios,
     condicion: dias > 0 ? "credito" : "contado", fechaVencimiento: dias > 0 ? sumarDias(fechaEmision, dias) : "",
     plazoDias: dias > 0 ? dias : null,
+    // Con un comprobante ya registrado, lo anotado en la recepción es de ese y no del que falta.
+    ...(o.montoFacturado > 0 ? {} : serieNumeroDe(o.facturaRecepcion)),
   };
 }
 
