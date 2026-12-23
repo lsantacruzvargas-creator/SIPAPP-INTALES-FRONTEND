@@ -33,7 +33,7 @@ export default function PromptAccion({
           rows={3}
           maxLength={maxLength}
           placeholder={placeholder}
-          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 resize-none"
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400 resize-none"
         />
         <p className="text-[11px] text-gray-400 mt-1 mb-4">
           {minLength > 1 && largo < minLength ? `Mínimo ${minLength} caracteres.` : ""}
