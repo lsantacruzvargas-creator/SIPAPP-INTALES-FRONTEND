@@ -370,7 +370,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
         </div>
 
         {/* Requerimientos de Material — propios de esta sub-OT */}
-        <div className="max-w-6xl mx-auto px-8 pb-8">
+        <div className="max-w-7xl mx-auto px-8 pb-8">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -397,6 +397,7 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                       <th className="text-left py-2 pr-3">Código</th>
                       <th className="text-left py-2 pr-3">Solicitado por</th>
                       <th className="text-left py-2 pr-3">Ítems</th>
+                      <th className="text-left py-2 pr-3">Observaciones</th>
                       <th className="text-right py-2 pr-3">Cantidad</th>
                       <th className="text-left py-2 pr-3">Estado</th>
                       <th className="text-left py-2 pr-3">Fecha</th>
@@ -411,6 +412,9 @@ export default function DetalleSubOT({ orden: inicial, onClose, onGuardada, onNa
                             {req.items.map((it, i) => (
                               <span key={i} className="block text-xs">{descripcionItem(it)}</span>
                             ))}
+                          </td>
+                          <td className="py-2 pr-3 text-xs text-gray-600 whitespace-pre-wrap break-words max-w-xs">
+                            {req.observaciones || "—"}
                           </td>
                           <td className="py-2 pr-3 text-right text-gray-600">
                             {req.items.map((it, i) => (

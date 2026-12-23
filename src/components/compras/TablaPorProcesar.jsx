@@ -8,10 +8,6 @@ import ModalNuevaSC from "./ModalNuevaSC";
 import ModalEnviarProveedores from "./ModalEnviarProveedores";
 import { conBloqueo } from "../../utils/bloqueoApi";
 
-// En la tabla el tipo de artículo es un <select> (un buscador con lista
-// desplegable quedaría recortado por el scroll horizontal); "+ Nuevo tipo…"
-// abre un modal para darlo de alta.
-const NUEVO_TIPO = "__nuevo__";
 const SEL = "border border-gray-200 rounded-md px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 max-w-[170px]";
 
 export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado }) {
@@ -23,7 +19,6 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
   const [nuevaAbierta, setNuevaAbierta] = useState(false);
   const [enviarAbierto, setEnviarAbierto] = useState(false);
   const [anulando, setAnulando] = useState(null);
-  const [creandoTipoPara, setCreandoTipoPara] = useState(null);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,25 +63,6 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
     const r = await enFila(sc._id, () => conBloqueo("solicitudCompra", sc._id, (h) => fetchAuth(`/solicitudes-compra/${sc._id}/prioridad`, { headers: h, method: "PATCH", body: JSON.stringify({ prioridad }) })));
     if (r.ok) reemplazarSC(await r.json());
     else await leerError(r, "No se pudo cambiar la prioridad.");
-  };
-
-  const cambiarTipo = (fila, valor) => {
-    if (valor === NUEVO_TIPO) setCreandoTipoPara(fila);
-    else editarLinea(fila, { tipoArticulo: valor || null });
-  };
-
-  const crearTipo = async (nombre) => {
-    setProcesando(true);
-    const r = await fetchAuth("/tipos-articulo", { method: "POST", body: JSON.stringify({ nombre }) });
-    if (r.ok) {
-      const tipo = await r.json();
-      if (!catalogos.tiposArticulo.some((t) => t._id === tipo._id)) onTipoCreado(tipo);
-      await editarLinea(creandoTipoPara, { tipoArticulo: tipo._id });
-    } else {
-      await leerError(r, "No se pudo crear el tipo de artículo.");
-    }
-    setProcesando(false);
-    setCreandoTipoPara(null);
   };
 
   const anular = async (motivo) => {
@@ -140,8 +116,8 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
                 <th className="px-3 py-3 text-left">Origen</th>
                 <th className="px-3 py-3 text-left">Prioridad</th>
                 <th className="px-3 py-3 text-left">Tipo</th>
-                <th className="px-3 py-3 text-left">Tipo de artículo</th>
                 <th className="px-3 py-3 text-left">Descripción</th>
+                <th className="px-3 py-3 text-left">Observaciones</th>
                 <th className="px-3 py-3 text-right">Cant.</th>
                 <th className="px-3 py-3 text-left">Und.</th>
                 <th className="px-3 py-3 text-left">Centro de costo</th>
@@ -175,14 +151,8 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
                         {f.tipo === "servicio" ? "Servicio" : "Material"}
                       </span>
                     </td>
-                    <td className="px-3 py-2">
-                      <select value={idDe(f.tipoArticulo) || ""} onChange={(e) => cambiarTipo(f, e.target.value)} className={SEL}>
-                        <option value="">Sin tipo</option>
-                        {catalogos.tiposArticulo.map((t) => <option key={t._id} value={t._id}>{t.nombre}</option>)}
-                        <option value={NUEVO_TIPO}>+ Nuevo tipo…</option>
-                      </select>
-                    </td>
                     <td className="px-3 py-2 text-gray-800">{f.descripcion}</td>
+                    <td className="px-3 py-2 text-xs text-gray-600 whitespace-pre-wrap break-words max-w-xs">{nuevaSC ? f.sc.observaciones : ""}</td>
                     <td className="px-3 py-2 text-right">{f.cantidad}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{f.unidad}</td>
                     <td className="px-3 py-2">
@@ -217,10 +187,6 @@ export default function TablaPorProcesar({ catalogos, onTipoCreado, onEnviado })
         <PromptAccion titulo={`Anular "${anulando.descripcion}" (${anulando.sc.codigo})`} placeholder="¿Por qué ya no se compra?"
           label={anulando.sc.origen === "manual" ? "Motivo" : "Motivo (también rechaza el pedido de origen)"}
           onCancelar={() => setAnulando(null)} onConfirmar={anular} procesando={procesando} textoConfirmar="Anular línea" />
-      )}
-      {creandoTipoPara && (
-        <PromptAccion titulo="Nuevo tipo de artículo" label="Nombre" placeholder="Ej: Neumáticos"
-          onCancelar={() => setCreandoTipoPara(null)} onConfirmar={crearTipo} procesando={procesando} textoConfirmar="Agregar" />
       )}
     </div>
   );

@@ -44,7 +44,7 @@ export default function TablaServiciosExternos({ ot, subOTs = [], servicios, pue
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-8 pb-8">
+    <div className="max-w-7xl mx-auto px-8 pb-8">
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

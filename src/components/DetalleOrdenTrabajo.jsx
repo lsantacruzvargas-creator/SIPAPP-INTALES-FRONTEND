@@ -894,7 +894,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
           </section>
         </div>
 
-        <div className="max-w-6xl mx-auto px-8 pb-8">
+        <div className="max-w-7xl mx-auto px-8 pb-8">
           <TarjetaArchivosRelacionados
             ordenId={ot._id}
             bloqueo={bloqueo}
@@ -911,7 +911,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
             onCambio={(actualizada) => setOt((prev) => fusionarBloqueo(prev, actualizada))}
           />
         </div>
-        <div className="max-w-6xl mx-auto px-8 pb-8">
+        <div className="max-w-7xl mx-auto px-8 pb-8">
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -938,6 +938,7 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                       <th className="text-left py-2 pr-3">Código</th>
                       <th className="text-left py-2 pr-3">Solicitado por</th>
                       <th className="text-left py-2 pr-3">Ítems</th>
+                      <th className="text-left py-2 pr-3">Observaciones</th>
                       <th className="text-right py-2 pr-3">Cantidad</th>
                       <th className="text-left py-2 pr-3">Sub-OT</th>
                       <th className="text-left py-2 pr-3">Estado</th>
@@ -957,6 +958,9 @@ export default function DetalleOrdenTrabajo({ orden: inicial, onClose, onGuardad
                             {req.items.map((it, i) => (
                               <span key={i} className="block text-xs">{descripcionItem(it)}</span>
                             ))}
+                          </td>
+                          <td className="py-2 pr-3 text-xs text-gray-600 whitespace-pre-wrap break-words max-w-xs">
+                            {req.observaciones || "—"}
                           </td>
                           <td className="py-2 pr-3 text-right text-gray-600">
                             {req.items.map((it, i) => (
