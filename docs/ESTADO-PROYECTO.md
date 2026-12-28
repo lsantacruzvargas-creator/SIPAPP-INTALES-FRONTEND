@@ -1161,3 +1161,18 @@ Contrastada con E001-3499/3500 (emitidas en el SEE-SOL de SUNAT, XML en la raíz
   ese ítem; su total no cambia. Toca `updatedAt` de la cotización (quien la tenga abierta recibe 409) y responde 423 si
   otro usuario la tiene tomada. Test de punta a punta en `test/emisionPartidas.test.js` («facturar 1 de 10»).
 - SIPAPP-HUAQUIAN tiene la facturación por partidas pero no esta división: no portado (por decidir).
+
+## Hecho (2026-12-28, sin commit al anotar) — varias guías de remisión en un mismo comprobante
+
+- Una factura o boleta puede citar varias GRE: el XML lleva un `cac:DespatchDocumentReference` por guía, seguidos, como
+  lo arma el SEE-SOL de SUNAT (INTALES E001-3428, cuatro guías; XML en la raíz del proyecto).
+- Backend: `Comprobante.guiasRelacionadas` (arreglo) y `guiaRelacionada` queda como la primera, para los comprobantes
+  anteriores y lo que ya la leía. `POST /api/cpe/factura|boleta` recibe `guiasRelacionadas` (acepta aún `guiaRelacionada`
+  suelta); antes del correlativo valida formato de cada una, que no se repitan y un máximo de 50. `factura.builder.js`
+  emite un bloque por guía. `adjuntarFacturas` (`guia.controller.js`) cruza por ambos campos: cada guía citada queda
+  marcada con el número de la factura. Tests en `serieCpe.test.js` y `guiasLista.test.js`.
+- Frontend: en `EmitirComprobante.jsx`, bajo la guía relacionada, «+ Adjuntar otras GRE» agrega otra fila con su
+  «Buscar» (y ✕ para quitarla); el buscador no ofrece las guías ya puestas en otra fila. El PDF y Por cobrar muestran
+  todas (`guiasDelComprobante` en `utils/catalogosSunat.js`).
+- **Falta probar en demo** una factura con dos o más guías por hub → SmartPSE: la estructura está confirmada con el
+  XML del SEE-SOL, no con un envío propio.

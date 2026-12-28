@@ -82,7 +82,9 @@ export default function EmitirComprobante() {
   const [retencionPorcentaje, setRetencionPorcentaje] = useState("3");
   const [numeroOrdenCompra, setNumeroOrdenCompra] = useState("");
   // GRE relacionada (cac:DespatchDocumentReference en el XML), texto libre "SERIE-CORRELATIVO".
-  const [guiaRelacionada, setGuiaRelacionada] = useState("");
+  // Una fila por guía; la primera siempre existe aunque esté vacía.
+  const [guiasRelacionadas, setGuiasRelacionadas] = useState([""]);
+  const [filaBuscadorGuia, setFilaBuscadorGuia] = useState(0);
   const [mostrarBuscadorGuia, setMostrarBuscadorGuia] = useState(false);
   const [guiasDisponibles, setGuiasDisponibles] = useState([]);
   const [buscandoGuia, setBuscandoGuia] = useState(false);
@@ -203,7 +205,7 @@ export default function EmitirComprobante() {
     const pre = location.state?.prellenarDesdeOC;
     if (pre?.oc) aplicarPrellenadoOC(pre);
     // Desde la lista de guías: la factura cita la GRE (y, sin OC, toma al destinatario como cliente).
-    if (location.state?.guiaRelacionada) setGuiaRelacionada(location.state.guiaRelacionada);
+    if (location.state?.guiaRelacionada) setGuiasRelacionadas([location.state.guiaRelacionada]);
     if (!pre?.oc && location.state?.receptor) setReceptor({ ...RECEPTOR_VACIO, ...location.state.receptor });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -439,7 +441,11 @@ export default function EmitirComprobante() {
   };
 
   const otsDeGuia = (g) => (g.ordenesTrabajo || []).filter((o) => o && typeof o === "object").map((o) => o.numeroOT || o.codigo).filter(Boolean);
+  const guiasEscritas = guiasRelacionadas.map((g) => g.trim()).filter(Boolean);
+  const cambiarGuia = (i, valor) => setGuiasRelacionadas((prev) => prev.map((g, j) => (j === i ? valor : g)));
   const guiasFiltradas = guiasDisponibles.filter((g) => {
+    // Las que ya están en otra fila no se ofrecen: SUNAT rechaza una guía repetida.
+    if (guiasRelacionadas.some((txt, j) => j !== filaBuscadorGuia && txt === formatearGuiaRemision(g))) return false;
     if (!filtroGuia.trim()) return true;
     const q = filtroGuia.trim().toLowerCase();
     return (
@@ -449,7 +455,8 @@ export default function EmitirComprobante() {
     );
   });
 
-  const abrirBuscadorGuia = async () => {
+  const abrirBuscadorGuia = async (fila) => {
+    setFilaBuscadorGuia(fila);
     setMostrarBuscadorGuia(true);
     if (guiasDisponibles.length) return;
     setBuscandoGuia(true);
@@ -463,7 +470,7 @@ export default function EmitirComprobante() {
   };
 
   const elegirGuia = (g) => {
-    setGuiaRelacionada(formatearGuiaRemision(g));
+    cambiarGuia(filaBuscadorGuia, formatearGuiaRemision(g));
     setMostrarBuscadorGuia(false);
   };
 
@@ -471,8 +478,12 @@ export default function EmitirComprobante() {
     if (!rucEmisor) return "Selecciona la empresa emisora.";
     if (!serie.trim()) return "La serie es requerida.";
     if (!serieValida(serie)) return "La serie debe tener exactamente 4 caracteres (ej. F001, B001, FC01).";
-    if (!esNota && guiaRelacionada.trim() && !parsearGuiaRemision(guiaRelacionada)) {
-      return "La guía de remisión relacionada debe tener el formato SERIE-NÚMERO (ej. T001-00001234).";
+    if (!esNota) {
+      const mala = guiasEscritas.find((g) => !parsearGuiaRemision(g));
+      if (mala) return `La guía de remisión relacionada «${mala}» debe tener el formato SERIE-NÚMERO (ej. T001-00001234).`;
+      const claves = guiasEscritas.map((g) => formatearGuiaRemision(parsearGuiaRemision(g)));
+      const repetida = claves.find((g, i) => claves.indexOf(g) !== i);
+      if (repetida) return `La guía de remisión ${repetida} está repetida.`;
     }
     if (!receptor.numDoc.trim() || !receptor.nombre.trim()) return "Los datos del receptor son requeridos.";
     if (exportacion) {
@@ -628,7 +639,7 @@ export default function EmitirComprobante() {
           otrosCargosDescripcion: otrosCargosDescripcion.trim(),
           ...(exportacion ? { exportacion: { tipoOperacion: tipoExportacion, nota: notaExportacion.trim() } } : {}),
           numeroOrdenCompra: numeroOrdenCompra.trim(),
-          ...(parsearGuiaRemision(guiaRelacionada) ? { guiaRelacionada: parsearGuiaRemision(guiaRelacionada) } : {}),
+          guiasRelacionadas: guiasEscritas.map(parsearGuiaRemision),
           ...(ordenCompraId ? { ordenCompra: ordenCompraId } : {}),
           ...(ocOrigen ? { partidasOC: partidasEmitir } : {}),
           // Con respuesta ok el navegador crea la Factura interna (crearFacturaInterna, abajo); si no, el backend.
@@ -734,7 +745,7 @@ export default function EmitirComprobante() {
     setRetencionAplica(false);
     setRetencionPorcentaje("3");
     setNumeroOrdenCompra("");
-    setGuiaRelacionada("");
+    setGuiasRelacionadas([""]);
     setOrdenCompraId("");
     setOcOrigen(null);
     setPartidasOC([]);
@@ -1385,18 +1396,36 @@ export default function EmitirComprobante() {
 
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <label className="block text-xs font-medium text-gray-500 mb-1">N° Guía de Remisión relacionada (opcional)</label>
-                <div className="flex gap-2">
-                  <input value={guiaRelacionada} placeholder="Ej. T001-00001234" maxLength={13}
-                    onChange={(e) => setGuiaRelacionada(e.target.value.toUpperCase())}
-                    disabled={ro}
-                    className="flex-1 input-field w-auto disabled:bg-gray-50 disabled:text-gray-500" />
-                  {!ro && (
-                    <button type="button" onClick={abrirBuscadorGuia}
-                      className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-500 hover:text-gray-800 transition">
-                      Buscar
-                    </button>
-                  )}
+                <div className="space-y-2">
+                  {guiasRelacionadas.map((guia, i) => (
+                    <div key={i} className="flex gap-2">
+                      <input value={guia} placeholder="Ej. T001-00001234" maxLength={13}
+                        aria-label={`Guía de remisión relacionada ${i + 1}`}
+                        onChange={(e) => cambiarGuia(i, e.target.value.toUpperCase())}
+                        disabled={ro}
+                        className="flex-1 input-field w-auto disabled:bg-gray-50 disabled:text-gray-500" />
+                      {!ro && (
+                        <button type="button" onClick={() => abrirBuscadorGuia(i)}
+                          className="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-500 hover:text-gray-800 transition">
+                          Buscar
+                        </button>
+                      )}
+                      {!ro && i > 0 && (
+                        <button type="button" title="Quitar esta guía" aria-label={`Quitar la guía ${i + 1}`}
+                          onClick={() => setGuiasRelacionadas((prev) => prev.filter((_, j) => j !== i))}
+                          className="px-3 py-2 rounded-lg text-sm border border-gray-300 text-gray-400 hover:text-red-600 transition">
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
+                {!ro && guiasRelacionadas.length < 50 && (
+                  <button type="button" onClick={() => setGuiasRelacionadas((prev) => [...prev, ""])}
+                    className="mt-2 text-sm text-purple-700 hover:text-purple-900 transition">
+                    + Adjuntar otras GRE
+                  </button>
+                )}
               </div>
             </>
           )}

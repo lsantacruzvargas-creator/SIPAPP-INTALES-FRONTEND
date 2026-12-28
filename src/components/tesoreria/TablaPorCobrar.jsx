@@ -9,16 +9,13 @@ import ModalMovimiento from "./ModalMovimiento";
 import ModalImpuestoVenta from "./ModalImpuestoVenta";
 import DetalleComprobante from "../DetalleComprobante";
 import { puedeEditarFacturas, rolDeSesion } from "../../utils/roles";
+import { guiasDelComprobante } from "../../utils/catalogosSunat";
 
 const INP = "border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300";
 const fecha = (d) => (d ? formatearFecha(d, { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const COLOR_VENC = { vencida: "text-red-600 font-semibold", por_vencer: "text-amber-600", al_dia: "text-gray-600" };
 // Guía citada en el CPE (cac:DespatchDocumentReference) y la guía de salida anotada a mano en la factura.
-const guiasDe = (f) => {
-  const g = f.comprobante?.guiaRelacionada;
-  const delCpe = g?.serie && g.correlativo ? `${g.serie}-${String(g.correlativo).padStart(8, "0")}` : "";
-  return [...new Set([delCpe, (f.numeroGuiaRemision || "").trim()].filter(Boolean))];
-};
+const guiasDe = (f) => [...new Set([...guiasDelComprobante(f.comprobante), (f.numeroGuiaRemision || "").trim()].filter(Boolean))];
 const Check = ({ ok, visible = true }) => (visible ? <span className={ok ? "text-emerald-600" : "text-gray-300"}>{ok ? "☑" : "☐"}</span> : <span className="text-gray-300">—</span>);
 
 export default function TablaPorCobrar() {

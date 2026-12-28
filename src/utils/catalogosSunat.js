@@ -226,6 +226,11 @@ export function parsearGuiaRemision(texto) {
   const m = /^([A-Z0-9]{4})-(\d{1,8})$/.exec((texto || "").trim().toUpperCase());
   return m && Number(m[2]) > 0 ? { serie: m[1], correlativo: Number(m[2]) } : null;
 }
+// Guías que cita un comprobante, ya formateadas. Los anteriores a guiasRelacionadas solo tienen guiaRelacionada.
+export function guiasDelComprobante(c) {
+  const guias = c?.guiasRelacionadas?.length ? c.guiasRelacionadas : [c?.guiaRelacionada];
+  return guias.filter((g) => g?.serie && g.correlativo).map(formatearGuiaRemision);
+}
 
 // Ubigeo INEI: exactamente 6 dígitos (2 departamento + 2 provincia + 2 distrito).
 export function ubigeoValido(ubigeo) {

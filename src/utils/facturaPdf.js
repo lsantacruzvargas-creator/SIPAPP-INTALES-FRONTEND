@@ -5,7 +5,7 @@ import { formatearFecha } from "./fecha";
 import { numeroALetras } from "./numeroALetras";
 import { nombrePdf } from "./nombrePdf";
 import { BANCOS, DIRECCION_EMISOR, cargarImagen, formatoImagen } from "./cotizacionPdf";
-import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion, OPERACIONES_EXPORTACION } from "./catalogosSunat";
+import { DETRACCION_BIENES_SERVICIOS, normalizarCuentaDetraccion, OPERACIONES_EXPORTACION, guiasDelComprobante } from "./catalogosSunat";
 
 // Etiqueta del documento del cliente; el de exportación es de un no domiciliado (catálogo 06: 0, B o 7).
 const ETIQUETA_DOC = { "6": "RUC:", "1": "DNI:", "4": "Carné ext.:", "7": "Pasaporte:", "0": "Doc. no dom.:", "B": "Doc. no dom.:" };
@@ -89,9 +89,7 @@ export async function generarFacturaPdf({ comprobante: c, factura = {}, empresa 
   const retSoles = moneda !== "PEN" && ret?.montoSoles > 0 ? ret : null;
   const cuotas = c.cuotas || [];
 
-  const guia = c.guiaRelacionada?.serie
-    ? `${c.guiaRelacionada.serie}-${String(c.guiaRelacionada.correlativo).padStart(8, "0")}`
-    : (factura.numeroGuiaRemision || "");
+  const guia = guiasDelComprobante(c).join(", ") || factura.numeroGuiaRemision || "";
   // La dirección solo se imprime si la empresa de la BD es la misma a la que
   // se le emitió el comprobante.
   const docEmpresa = empresa?.ruc || empresa?.docExtranjero?.numero;
