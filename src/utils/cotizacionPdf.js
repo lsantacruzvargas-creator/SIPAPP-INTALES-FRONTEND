@@ -234,11 +234,17 @@ export const exportarCotizacionPdf = async (cotizacion) => {
   const colDerX = M + colIzqW + 4 - 15, colDerW = CONTENT_W - colIzqW - 4;
 
   const fechaStr = cotizacion.fecha ? formatearFecha(cotizacion.fecha) : "—";
-  doc.setFont("helvetica", "bold");
+  // La fecha queda pegada a la derecha y la etiqueta termina justo antes de ella: con las dos
+  // alineadas a la derecha en puntos fijos, la fecha (más ancha que el hueco) pisaba «FECHA:».
   doc.setFontSize(8.5);
-  doc.text("FECHA:", colDerX + colDerW, y, { align: "right" });
+  doc.setFont("helvetica", "bold");
+  const fechaDerX = doc.getTextWidth("FECHA__") + colDerX + colDerW;
   doc.setFont("helvetica", "normal");
-  doc.text(fechaStr, doc.getTextWidth("FECHA__") + colDerX + colDerW, y, { align: "right" });
+  doc.text(fechaStr, fechaDerX, y, { align: "right" });
+  const fechaIzqX = fechaDerX - doc.getTextWidth(fechaStr);
+  doc.setFont("helvetica", "bold");
+  doc.text("FECHA:", fechaIzqX - 2, y, { align: "right" });
+  doc.setFont("helvetica", "normal");
 
   y = yIzq + 4;
 
