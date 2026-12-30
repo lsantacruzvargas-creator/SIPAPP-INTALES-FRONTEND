@@ -1,42 +1,121 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  volumenMm3, pesoKg, precioCalculado, calculoValido, calculoParaGuardar, desgloseCalculo, necesitaTipoCambio,
+  volumenMm3, pesoKg, costosMaterial, totalesCalculo, calculoValido, materialValido, calculoParaGuardar, necesitaTipoCambio,
+  normalizarCalculo, precioDeCalculo, desarrolloValido, totalDesarrollo, materialVacio,
   DENSIDADES, MATERIALES, TRATAMIENTOS,
 } from "./calculoPrecio.js";
 
 // Valores de la hoja «COTI MATERIAL» de COMO COTIZAR.xlsx.
-const bloque = { forma: "bloque", largo: 650, ancho: 771, altura: 6.35, densidad: 7.85, costoKg: 6 };
-const redondo = { forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, costoKg: 6 };
+const bloque = { forma: "bloque", largo: 650, ancho: 771, altura: 6.35, densidad: 7.85, costoKg: 6, monedaCosto: "PEN" };
+const redondo = { forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, costoKg: 6, monedaCosto: "PEN" };
+// Tubo Ø280 con hueco Ø200 × 78 mm: 3.1416 × (140² − 100²) × 78 = 2 352 430.08 mm³.
+const tubo = { forma: "tubo", diametro: 280, diametroInterior: 200, altura: 78, densidad: 7.85, costoKg: 6, monedaCosto: "PEN" };
+const calc = (materiales, extra = {}) => ({ materiales, utilidad: 0, tipoCambio: "", ...extra });
 
-test("bloque: volumen, peso y precio del Excel", () => {
+test("bloque: volumen, peso y costo del Excel", () => {
   assert.equal(volumenMm3(bloque), 3182302.5);
   assert.ok(Math.abs(pesoKg(bloque) - 24.981074625) < 1e-9);
-  assert.equal(precioCalculado(bloque), 149.89);
+  assert.equal(costosMaterial(bloque, "PEN").material, 149.89);
 });
 
 test("redondo: usa 3.1416 como el Excel", () => {
   assert.ok(Math.abs(volumenMm3(redondo) - 4802878.08) < 1e-6);
-  assert.equal(precioCalculado(redondo), 226.22);
+  assert.equal(costosMaterial(redondo, "PEN").total, 226.22);
+});
+
+test("tubo o barra perforada: cilindro exterior menos el hueco", () => {
+  assert.ok(Math.abs(volumenMm3(tubo) - 2352430.08) < 1e-6);
+  assert.equal(costosMaterial(tubo, "PEN").total, 110.8);
+  assert.equal(materialValido(tubo), true);
+  assert.equal(materialValido({ ...tubo, diametroInterior: "" }), false);
+  assert.equal(materialValido({ ...tubo, diametroInterior: 280 }), false);
 });
 
 test("acepta los campos como texto del formulario", () => {
-  assert.equal(precioCalculado({ ...bloque, largo: "650", ancho: "771", altura: "6.35", densidad: "7.85", costoKg: "6" }), 149.89);
+  assert.equal(costosMaterial({ ...bloque, largo: "650", ancho: "771", altura: "6.35", densidad: "7.85", costoKg: "6" }, "PEN").total, 149.89);
 });
 
-test("sin medidas, densidad o costo el cálculo no es válido y da 0", () => {
-  assert.equal(calculoValido(bloque), true);
-  assert.equal(calculoValido({ ...bloque, ancho: "" }), false);
-  assert.equal(calculoValido({ ...bloque, densidad: 0 }), false);
-  assert.equal(calculoValido({ ...redondo, diametro: -1 }), false);
-  assert.equal(precioCalculado({ ...bloque, ancho: "" }), 0);
+test("sin medidas, densidad o costo el material no es válido", () => {
+  assert.equal(materialValido(bloque), true);
+  assert.equal(materialValido({ ...bloque, ancho: "" }), false);
+  assert.equal(materialValido({ ...bloque, densidad: 0 }), false);
+  assert.equal(materialValido({ ...redondo, diametro: -1 }), false);
 });
 
-test("calculoParaGuardar deja solo las medidas de la forma, en número", () => {
-  assert.deepEqual(
-    calculoParaGuardar({ ...redondo, diametro: "280", largo: "5", ancho: "5", densidadNombre: "Acero", material: "Acero A36", monedaCosto: "PEN" }),
-    { forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, densidadNombre: "Acero", material: "Acero A36", costoKg: 6, monedaCosto: "PEN" },
-  );
+// Filas 26-27 del Excel: temple (4 US$/kg) y sub cero (1 US$/kg) de cuchillas sobre 24.98 kg = 124.91 US$.
+const conTT = {
+  ...bloque,
+  tratamientos: [{ nombre: "Temple cuchillas", costoKg: 4, moneda: "USD" }, { nombre: "Sub cero cuchillas", costoKg: 1, moneda: "USD" }],
+};
+
+test("tratamiento térmico: peso × tarifa, en la moneda de la cotización", () => {
+  const pen = costosMaterial(conTT, "PEN", 3.4);
+  assert.deepEqual([pen.material, pen.tratamientos, pen.total], [149.89, 424.68, 574.56]);
+  const usd = costosMaterial(conTT, "USD", "3.4");
+  assert.deepEqual([usd.material, usd.tratamientos, usd.total], [44.08, 124.91, 168.99]);
+});
+
+test("con costos en otra moneda exige tipo de cambio", () => {
+  assert.equal(necesitaTipoCambio(calc([bloque]), "PEN"), false);
+  assert.equal(necesitaTipoCambio(calc([bloque, conTT]), "PEN"), true);
+  assert.equal(necesitaTipoCambio(calc([bloque]), "USD"), true);
+  assert.equal(calculoValido(calc([conTT]), "PEN"), false);
+  assert.equal(calculoValido(calc([conTT], { tipoCambio: 3.4 }), "PEN"), true);
+});
+
+test("horas hombre, horas máquina y costos por desarrollo se suman como monto", () => {
+  const m = { ...bloque, horasHombre: "120", horasMaquina: 80.5, desarrollo: [{ descripcion: "Electrodos", precio: "35" }, { descripcion: "Pernos", precio: 14.5 }] };
+  assert.deepEqual(costosMaterial(m, "PEN"), {
+    material: 149.89, tratamientos: 0, horasHombre: 120, horasMaquina: 80.5, desarrollo: 49.5, total: 399.89,
+  });
+  assert.equal(totalDesarrollo(m.desarrollo), 49.5);
+});
+
+test("desarrollo: una fila necesita texto y precio; la vacía se ignora", () => {
+  assert.equal(desarrolloValido([{ descripcion: "", precio: "" }, { descripcion: "Pernos", precio: 5 }]), true);
+  assert.equal(desarrolloValido([{ descripcion: "Pernos", precio: "" }]), false);
+  assert.equal(desarrolloValido([{ descripcion: " ", precio: 5 }]), false);
+  assert.equal(materialValido({ ...bloque, desarrollo: [{ descripcion: "Pernos", precio: 0 }] }), false);
+});
+
+test("varios materiales: se suman y la utilidad va una sola vez sobre el costo", () => {
+  const t = totalesCalculo(calc([bloque, redondo], { utilidad: 25 }), "PEN");
+  assert.deepEqual(t.materiales.map((m) => m.total), [149.89, 226.22]);
+  assert.deepEqual([t.costo, t.utilidad, t.precio], [376.11, 94.03, 470.14]);
+  assert.equal(calculoValido(calc([bloque, { ...redondo, altura: "" }]), "PEN"), false);
+  assert.equal(calculoValido(calc([]), "PEN"), false);
+});
+
+test("calculoParaGuardar: materiales limpios, utilidad y precio calculado", () => {
+  const guardado = calculoParaGuardar(calc([
+    { ...materialVacio(), ...redondo, largo: "5", densidadNombre: "Acero", material: "Acero A36", horasHombre: "10",
+      desarrollo: [{ descripcion: " Pernos ", precio: "5" }, { descripcion: "", precio: "" }] },
+  ], { utilidad: "20", tipoCambio: "3.4" }), "PEN");
+  assert.deepEqual(guardado, {
+    cantidad: 1,
+    materiales: [{
+      forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, densidadNombre: "Acero", material: "Acero A36",
+      costoKg: 6, monedaCosto: "PEN", horasHombre: 10, horasMaquina: 0, desarrollo: [{ descripcion: "Pernos", precio: 5 }],
+    }],
+    utilidad: 20,
+    precio: 289.46,
+  });
+  const conTC = calculoParaGuardar(calc([conTT], { tipoCambio: "3.4" }), "PEN");
+  assert.equal(conTC.tipoCambio, 3.4);
+  assert.deepEqual(conTC.materiales[0].tratamientos, conTT.tratamientos);
+});
+
+test("el primer formato (un material suelto, sin utilidad) se lee como un material", () => {
+  const viejo = { ...conTT, tipoCambio: 3.4 };
+  const n = normalizarCalculo(viejo);
+  assert.equal(n.materiales.length, 1);
+  assert.equal(n.utilidad, 0);
+  assert.equal(n.tipoCambio, 3.4);
+  assert.equal(totalesCalculo(n, "PEN").precio, 574.56);
+  assert.equal(precioDeCalculo(viejo, "PEN"), 574.56);
+  assert.equal(precioDeCalculo({ materiales: [bloque], utilidad: 20, precio: 179.87 }, "PEN"), 179.87);
+  assert.equal(normalizarCalculo(null).materiales.length, 1);
 });
 
 test("las tablas no repiten nombres", () => {
@@ -45,55 +124,20 @@ test("las tablas no repiten nombres", () => {
   }
 });
 
-// Filas 26-27 del Excel: temple (4 US$/kg) y sub cero (1 US$/kg) de cuchillas sobre 24.98 kg = 124.91 US$.
-const conTT = {
-  ...bloque, monedaCosto: "PEN",
-  tratamientos: [{ nombre: "Temple cuchillas", costoKg: 4, moneda: "USD" }, { nombre: "Sub cero cuchillas", costoKg: 1, moneda: "USD" }],
-};
-
-test("tratamiento térmico: peso × tarifa, sumado al material en la moneda de la cotización", () => {
-  assert.deepEqual(desgloseCalculo({ ...conTT, tipoCambio: 3.4 }, "PEN"), { material: 149.89, tratamientos: 424.68, total: 574.56 });
-  assert.deepEqual(desgloseCalculo({ ...conTT, tipoCambio: 3.4 }, "USD"), { material: 44.08, tratamientos: 124.91, total: 168.99 });
-  assert.equal(precioCalculado({ ...conTT, tipoCambio: "3.4" }, "PEN"), 574.56);
+test("cantidad: multiplica material y tratamiento; horas y desarrollo entran una vez", () => {
+  const m = { ...conTT, horasHombre: 120, horasMaquina: 80, desarrollo: [{ descripcion: "Pernos", precio: 50 }] };
+  const c = costosMaterial(m, "PEN", 3.4, 10);
+  assert.deepEqual(c, { material: 1498.86, tratamientos: 4246.78, horasHombre: 120, horasMaquina: 80, desarrollo: 50, total: 5995.65 });
+  const t = totalesCalculo(calc([m], { cantidad: "10", utilidad: 20, tipoCambio: 3.4 }), "PEN");
+  assert.deepEqual([t.costo, t.utilidad, t.total, t.precio], [5995.65, 1199.13, 7194.78, 719.48]);
 });
 
-test("con costos en otra moneda exige tipo de cambio", () => {
-  assert.equal(necesitaTipoCambio(bloque, "PEN"), false);
-  assert.equal(necesitaTipoCambio(conTT, "PEN"), true);
-  assert.equal(necesitaTipoCambio({ ...bloque, monedaCosto: "PEN" }, "USD"), true);
-  assert.equal(calculoValido(conTT, "PEN"), false);
-  assert.equal(calculoValido({ ...conTT, tipoCambio: 3.4 }, "PEN"), true);
-  assert.equal(calculoValido({ ...conTT, tipoCambio: 3.4, tratamientos: [{ nombre: "X", costoKg: "", moneda: "USD" }] }, "PEN"), false);
-});
-
-test("calculoParaGuardar lleva tratamientos y tipo de cambio solo si se usan", () => {
-  const guardado = calculoParaGuardar({ ...conTT, tipoCambio: "3.4" }, "PEN");
-  assert.deepEqual(guardado.tratamientos, conTT.tratamientos);
-  assert.equal(guardado.tipoCambio, 3.4);
-  const simple = calculoParaGuardar({ ...bloque, monedaCosto: "PEN", tratamientos: [], tipoCambio: "3.4" }, "PEN");
-  assert.equal("tratamientos" in simple, false);
-  assert.equal("tipoCambio" in simple, false);
-});
-
-// Tubo Ø280 con hueco Ø200 × 78 mm: 3.1416 × (140² − 100²) × 78 = 2 352 430.08 mm³.
-const tubo = { forma: "tubo", diametro: 280, diametroInterior: 200, altura: 78, densidad: 7.85, costoKg: 6 };
-
-test("tubo o barra perforada: cilindro exterior menos el hueco", () => {
-  assert.ok(Math.abs(volumenMm3(tubo) - 2352430.08) < 1e-6);
-  assert.ok(Math.abs(volumenMm3(tubo) - (volumenMm3(redondo) - volumenMm3({ ...redondo, diametro: 200 }))) < 1e-6);
-  assert.equal(precioCalculado(tubo), 110.8);
-});
-
-test("tubo: sin hueco o con hueco igual o mayor al diámetro exterior no es válido", () => {
-  assert.equal(calculoValido(tubo), true);
-  assert.equal(calculoValido({ ...tubo, diametroInterior: "" }), false);
-  assert.equal(calculoValido({ ...tubo, diametroInterior: 280 }), false);
-  assert.equal(calculoValido({ ...tubo, diametroInterior: 300 }), false);
-});
-
-test("calculoParaGuardar del tubo lleva los dos diámetros y la longitud", () => {
-  assert.deepEqual(
-    calculoParaGuardar({ ...tubo, largo: "5", monedaCosto: "PEN" }),
-    { forma: "tubo", diametro: 280, diametroInterior: 200, altura: 78, densidad: 7.85, densidadNombre: "", material: "", costoKg: 6, monedaCosto: "PEN" },
-  );
+test("cantidad: obligatoria y mayor que 0; se guarda con el cálculo", () => {
+  assert.equal(calculoValido(calc([bloque], { cantidad: "" }), "PEN"), false);
+  assert.equal(calculoValido(calc([bloque], { cantidad: 0 }), "PEN"), false);
+  assert.equal(calculoValido(calc([bloque], { cantidad: 3 }), "PEN"), true);
+  const g = calculoParaGuardar(calc([bloque], { cantidad: "3" }), "PEN");
+  assert.deepEqual([g.cantidad, g.precio], [3, 149.89]);
+  assert.equal(normalizarCalculo(g).cantidad, 3);
+  assert.equal(normalizarCalculo({ materiales: [bloque] }).cantidad, 1);
 });

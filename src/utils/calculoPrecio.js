@@ -101,55 +101,119 @@ function aMoneda(monto, de, a, tc) {
   return monedaDe(a) === "PEN" ? monto * tc : monto / tc;
 }
 
-const costos = (c) => [
-  { costoKg: c.costoKg, moneda: c.monedaCosto },
-  ...(c.tratamientos || []),
-];
+export const UTILIDADES = [20, 25, 30, 35];
 
-// Algún costo por kilo está en otra moneda que la cotización.
-export const necesitaTipoCambio = (c, moneda = c.monedaCosto) =>
-  costos(c).some((x) => num(x.costoKg) > 0 && monedaDe(x.moneda) !== monedaDe(moneda));
-
-// Material (PV = ρ × Cm × V) y cada tratamiento térmico (peso × tarifa), por unidad, en `moneda`.
-export function desgloseCalculo(c, moneda = c.monedaCosto) {
-  const peso = pesoKg(c);
-  const tc = num(c.tipoCambio);
-  const monto = (x) => peso * aMoneda(num(x.costoKg), x.moneda, moneda, tc);
-  const material = monto({ costoKg: c.costoKg, moneda: c.monedaCosto });
-  const tratamientos = (c.tratamientos || []).reduce((s, t) => s + monto(t), 0);
-  return { material: r2(material), tratamientos: r2(tratamientos), total: r2(material + tratamientos) };
-}
-
-export const precioCalculado = (c, moneda = c.monedaCosto) => desgloseCalculo(c, moneda).total;
-
-export const calculoValido = (c, moneda = c.monedaCosto) =>
-  volumenMm3(c) > 0 && num(c.densidad) > 0 && num(c.costoKg) > 0
-  && (c.tratamientos || []).every((t) => num(t.costoKg) > 0)
-  && (!necesitaTipoCambio(c, moneda) || num(c.tipoCambio) > 0);
-
-export const calculoVacio = () => ({
+export const materialVacio = () => ({
   forma: "bloque", largo: "", ancho: "", altura: "", diametro: "", diametroInterior: "",
   densidad: "", densidadNombre: "", material: "", costoKg: "", monedaCosto: "PEN",
-  tratamientos: [], tipoCambio: "",
+  tratamientos: [], horasHombre: "", horasMaquina: "", desarrollo: [],
 });
 
-export function calculoParaGuardar(c, moneda = c.monedaCosto) {
-  const forma = FORMAS.includes(c.forma) ? c.forma : "bloque";
+export const calculoVacio = () => ({ cantidad: 1, materiales: [materialVacio()], utilidad: UTILIDADES[0], tipoCambio: "" });
+
+// Un ítem puede llevar varios materiales (un sujetador con acero y bronce). El primer formato
+// guardado (2026-12-30) era un solo material con sus campos sueltos y sin utilidad: se lee como tal.
+export function normalizarCalculo(c) {
+  if (!c) return calculoVacio();
+  const material = (m) => ({ ...materialVacio(), ...m, tratamientos: m.tratamientos || [], desarrollo: m.desarrollo || [] });
+  if (!Array.isArray(c.materiales) || !c.materiales.length) {
+    const { tipoCambio, ...suelto } = c;
+    return { cantidad: 1, materiales: [material(suelto)], utilidad: 0, tipoCambio: tipoCambio ?? "" };
+  }
+  return { cantidad: num(c.cantidad) || 1, materiales: c.materiales.map(material), utilidad: num(c.utilidad), tipoCambio: c.tipoCambio ?? "" };
+}
+
+// Costo de un material del ítem para `cantidad` piezas, en `moneda`: el material (PV = ρ × Cm × V)
+// y sus tratamientos térmicos (peso × tarifa) van por pieza y se multiplican por la cantidad; horas
+// hombre, horas máquina y costos por desarrollo se escriben como monto del lote, ya en la moneda de
+// la cotización, y entran una sola vez (decisión del usuario, 2026-12-30).
+export function costosMaterial(m, moneda, tipoCambio, cantidad = 1) {
+  const peso = pesoKg(m) * cantidad;
+  const tc = num(tipoCambio);
+  const monto = (x) => peso * aMoneda(num(x.costoKg), x.moneda, moneda, tc);
+  const material = monto({ costoKg: m.costoKg, moneda: m.monedaCosto });
+  const tratamientos = (m.tratamientos || []).reduce((s, t) => s + monto(t), 0);
+  const horasHombre = num(m.horasHombre);
+  const horasMaquina = num(m.horasMaquina);
+  const desarrollo = totalDesarrollo(m.desarrollo);
+  return {
+    material: r2(material), tratamientos: r2(tratamientos), horasHombre: r2(horasHombre), horasMaquina: r2(horasMaquina),
+    desarrollo, total: r2(material + tratamientos + horasHombre + horasMaquina + desarrollo),
+  };
+}
+
+export const totalDesarrollo = (filas) => r2((filas || []).reduce((s, d) => s + num(d.precio), 0));
+
+// Una fila de desarrollo vale con texto y precio; una vacía se descarta al guardar.
+const filaVacia = (d) => !String(d.descripcion || "").trim() && !num(d.precio);
+export const desarrolloValido = (filas) =>
+  (filas || []).every((d) => filaVacia(d) || (String(d.descripcion || "").trim() && num(d.precio) > 0));
+
+const necesitaTC = (m, moneda) =>
+  [{ costoKg: m.costoKg, moneda: m.monedaCosto }, ...(m.tratamientos || [])]
+    .some((x) => num(x.costoKg) > 0 && monedaDe(x.moneda) !== monedaDe(moneda));
+
+// Algún costo por kilo está en otra moneda que la cotización.
+export const necesitaTipoCambio = (calc, moneda) => calc.materiales.some((m) => necesitaTC(m, moneda));
+
+export const materialValido = (m) =>
+  volumenMm3(m) > 0 && num(m.densidad) > 0 && num(m.costoKg) > 0
+  && (m.tratamientos || []).every((t) => num(t.costoKg) > 0)
+  && desarrolloValido(m.desarrollo);
+
+const cantidadDe = (calc) => (calc.cantidad === undefined ? 1 : num(calc.cantidad));
+
+// Costo = suma de los materiales para toda la cantidad; la utilidad es un porcentaje de ese costo, una
+// sola por ítem. `total` es el lote completo y `precio` el unitario que va a la fila (total / cantidad).
+export function totalesCalculo(calc, moneda) {
+  const cantidad = cantidadDe(calc);
+  const materiales = calc.materiales.map((m) => costosMaterial(m, moneda, calc.tipoCambio, cantidad));
+  const costo = r2(materiales.reduce((s, m) => s + m.total, 0));
+  const utilidad = r2(costo * num(calc.utilidad) / 100);
+  const total = r2(costo + utilidad);
+  return { materiales, costo, utilidad, total, precio: cantidad > 0 ? r2(total / cantidad) : 0 };
+}
+
+export const calculoValido = (calc, moneda) =>
+  cantidadDe(calc) > 0 && calc.materiales.length > 0 && calc.materiales.every(materialValido)
+  && (!necesitaTipoCambio(calc, moneda) || num(calc.tipoCambio) > 0);
+
+// Precio del cálculo guardado en un ítem (los del primer formato no lo traen: se recalcula).
+export const precioDeCalculo = (calculo, moneda) =>
+  (calculo?.precio != null ? num(calculo.precio) : totalesCalculo(normalizarCalculo(calculo), moneda).precio);
+
+function materialParaGuardar(m) {
+  const forma = FORMAS.includes(m.forma) ? m.forma : "bloque";
   const medidas = forma === "tubo"
-    ? { diametro: num(c.diametro), diametroInterior: num(c.diametroInterior), altura: num(c.altura) }
+    ? { diametro: num(m.diametro), diametroInterior: num(m.diametroInterior), altura: num(m.altura) }
     : forma === "redondo"
-      ? { diametro: num(c.diametro), altura: num(c.altura) }
-      : { largo: num(c.largo), ancho: num(c.ancho), altura: num(c.altura) };
-  const tratamientos = (c.tratamientos || []).map((t) => ({ nombre: t.nombre, costoKg: num(t.costoKg), moneda: monedaDe(t.moneda) }));
+      ? { diametro: num(m.diametro), altura: num(m.altura) }
+      : { largo: num(m.largo), ancho: num(m.ancho), altura: num(m.altura) };
+  const tratamientos = (m.tratamientos || []).map((t) => ({ nombre: t.nombre, costoKg: num(t.costoKg), moneda: monedaDe(t.moneda) }));
+  const desarrollo = (m.desarrollo || []).filter((d) => !filaVacia(d))
+    .map((d) => ({ descripcion: String(d.descripcion).trim(), precio: num(d.precio) }));
   return {
     forma,
     ...medidas,
-    densidad: num(c.densidad),
-    densidadNombre: c.densidadNombre || "",
-    material: c.material || "",
-    costoKg: num(c.costoKg),
-    monedaCosto: monedaDe(c.monedaCosto),
+    densidad: num(m.densidad),
+    densidadNombre: m.densidadNombre || "",
+    material: m.material || "",
+    costoKg: num(m.costoKg),
+    monedaCosto: monedaDe(m.monedaCosto),
     ...(tratamientos.length ? { tratamientos } : {}),
-    ...(necesitaTipoCambio(c, moneda) ? { tipoCambio: num(c.tipoCambio) } : {}),
+    horasHombre: num(m.horasHombre),
+    horasMaquina: num(m.horasMaquina),
+    ...(desarrollo.length ? { desarrollo } : {}),
+  };
+}
+
+// `precio` es el unitario calculado: queda como borrador en el ítem, no reemplaza su precio.
+export function calculoParaGuardar(calc, moneda) {
+  return {
+    cantidad: cantidadDe(calc),
+    materiales: calc.materiales.map(materialParaGuardar),
+    utilidad: num(calc.utilidad),
+    ...(necesitaTipoCambio(calc, moneda) ? { tipoCambio: num(calc.tipoCambio) } : {}),
+    precio: totalesCalculo(calc, moneda).precio,
   };
 }
