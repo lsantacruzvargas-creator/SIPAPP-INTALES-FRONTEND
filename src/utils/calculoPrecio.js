@@ -1,0 +1,143 @@
+import { r2 } from "./redondeo.js";
+
+// Tablas de la hoja «COTI MATERIAL» de COMO COTIZAR.xlsx (el Excel del vendedor).
+// Densidad en g/cm³; costo por kilo en la moneda indicada.
+export const DENSIDADES = [
+  { nombre: "Acero", valor: 7.85 },
+  { nombre: "Aluminio", valor: 2.75 },
+  { nombre: "Duraluminio", valor: 2.81 },
+  { nombre: "Acero inoxidable", valor: 8 },
+  { nombre: "Fierro fundido", valor: 7.8 },
+  { nombre: "Cobre / Bronce", valor: 8.75 },
+  { nombre: "Silicona", valor: 1.8 },
+];
+
+export const MATERIALES = [
+  { nombre: "Acero A36", costo: 6, moneda: "PEN" },
+  { nombre: "Acero 1045", costo: 2.5, moneda: "USD" },
+  { nombre: "Acero 1045 (Bohler)", costo: 4.5, moneda: "USD" },
+  { nombre: "Acero 4140 (VCL)", costo: 3.2, moneda: "USD" },
+  { nombre: "Acero 4140 (VCL) (Bohler)", costo: 2.5, moneda: "USD" },
+  { nombre: "Acero 4340 (VCN)", costo: 4, moneda: "USD" },
+  { nombre: "Acero 4340 (VCN) (Bohler)", costo: 3.75, moneda: "USD" },
+  { nombre: "ECN", costo: 4.5, moneda: "USD" },
+  { nombre: "ECN (Bohler)", costo: 8.5, moneda: "USD" },
+  { nombre: "P20", costo: 3.85, moneda: "USD" },
+  { nombre: "P20 (Bohler)", costo: 5.1, moneda: "USD" },
+  { nombre: "P20 + Ni", costo: 5.2, moneda: "USD" },
+  { nombre: "Aluminio", costo: 16, moneda: "USD" },
+  { nombre: "Duraluminio", costo: 22, moneda: "USD" },
+  { nombre: "Bronce - Cu SAE 65", costo: 72, moneda: "PEN" },
+  { nombre: "Bronce SAE 430", costo: 76, moneda: "PEN" },
+  { nombre: "Inoxidable 304 / 1.4306", costo: 35, moneda: "PEN" },
+  { nombre: "Inoxidable 306", costo: 40, moneda: "PEN" },
+  { nombre: "Antinit 316 / 316 L / 1.4404", costo: 12, moneda: "USD" },
+  { nombre: "KWB", costo: 10, moneda: "USD" },
+  { nombre: "KWB (Bohler)", costo: 7.9, moneda: "USD" },
+  { nombre: "KNB", costo: 6.9, moneda: "USD" },
+  { nombre: "2344 ESR / H13", costo: 16, moneda: "USD" },
+  { nombre: "Fundición nodular", costo: 3.3, moneda: "USD" },
+  { nombre: "Fundición gris", costo: 3, moneda: "USD" },
+  { nombre: "Nylon reforzado", costo: 6, moneda: "PEN" },
+  { nombre: "D2", costo: 12, moneda: "USD" },
+  { nombre: "Ferrocel", costo: 16, moneda: "USD" },
+  { nombre: "Fierro fundido", costo: 16, moneda: "PEN" },
+];
+
+// Tarifa por kilo de pieza. Las de Bohler y el Chronit están en soles en el Excel.
+export const TRATAMIENTOS = [
+  { nombre: "Temple cuchillas", costo: 4, moneda: "USD" },
+  { nombre: "Sub cero cuchillas", costo: 1, moneda: "USD" },
+  { nombre: "Temple general", costo: 5.5, moneda: "USD" },
+  { nombre: "Sub cero general", costo: 1.65, moneda: "USD" },
+  { nombre: "Temple en H13", costo: 8.7, moneda: "USD" },
+  { nombre: "Sub cero en H13", costo: 1.7, moneda: "USD" },
+  { nombre: "Nitrurado", costo: 5.8, moneda: "USD" },
+  { nombre: "2do nitrurado", costo: 8.7, moneda: "USD" },
+  { nombre: "3er nitrurado", costo: 11.6, moneda: "USD" },
+  { nombre: "Cementado 0.9-1 mm profundidad", costo: 5.6, moneda: "USD" },
+  { nombre: "Cementado 1-2 mm profundidad", costo: 6.5, moneda: "USD" },
+  { nombre: "Acabado oscuro", costo: 12, moneda: "USD" },
+  { nombre: "Temple y revenido (Bohler)", costo: 18.2, moneda: "PEN" },
+  { nombre: "Sub cero (Bohler)", costo: 6.1, moneda: "PEN" },
+  { nombre: "Templado de Chronit", costo: 12.3, moneda: "PEN" },
+];
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+// 3.1416 y no Math.PI: es el valor del Excel, y el vendedor compara contra él.
+const PI_EXCEL = 3.1416;
+
+// Medidas en mm → mm³.
+export function volumenMm3(c) {
+  if (c.forma === "redondo") {
+    const radio = num(c.diametro) / 2;
+    return PI_EXCEL * radio * radio * num(c.altura);
+  }
+  return num(c.largo) * num(c.ancho) * num(c.altura);
+}
+
+// g/cm³ × mm³ / 1.000.000 = kg.
+export const pesoKg = (c) => num(c.densidad) * volumenMm3(c) / 1e6;
+
+const monedaDe = (m) => (m === "USD" ? "USD" : "PEN");
+
+// Pasa un monto a la moneda de la cotización con el tipo de cambio del cálculo (soles por dólar).
+function aMoneda(monto, de, a, tc) {
+  if (monedaDe(de) === monedaDe(a)) return monto;
+  if (!(tc > 0)) return 0;
+  return monedaDe(a) === "PEN" ? monto * tc : monto / tc;
+}
+
+const costos = (c) => [
+  { costoKg: c.costoKg, moneda: c.monedaCosto },
+  ...(c.tratamientos || []),
+];
+
+// Algún costo por kilo está en otra moneda que la cotización.
+export const necesitaTipoCambio = (c, moneda = c.monedaCosto) =>
+  costos(c).some((x) => num(x.costoKg) > 0 && monedaDe(x.moneda) !== monedaDe(moneda));
+
+// Material (PV = ρ × Cm × V) y cada tratamiento térmico (peso × tarifa), por unidad, en `moneda`.
+export function desgloseCalculo(c, moneda = c.monedaCosto) {
+  const peso = pesoKg(c);
+  const tc = num(c.tipoCambio);
+  const monto = (x) => peso * aMoneda(num(x.costoKg), x.moneda, moneda, tc);
+  const material = monto({ costoKg: c.costoKg, moneda: c.monedaCosto });
+  const tratamientos = (c.tratamientos || []).reduce((s, t) => s + monto(t), 0);
+  return { material: r2(material), tratamientos: r2(tratamientos), total: r2(material + tratamientos) };
+}
+
+export const precioCalculado = (c, moneda = c.monedaCosto) => desgloseCalculo(c, moneda).total;
+
+export const calculoValido = (c, moneda = c.monedaCosto) =>
+  volumenMm3(c) > 0 && num(c.densidad) > 0 && num(c.costoKg) > 0
+  && (c.tratamientos || []).every((t) => num(t.costoKg) > 0)
+  && (!necesitaTipoCambio(c, moneda) || num(c.tipoCambio) > 0);
+
+export const calculoVacio = () => ({
+  forma: "bloque", largo: "", ancho: "", altura: "", diametro: "",
+  densidad: "", densidadNombre: "", material: "", costoKg: "", monedaCosto: "PEN",
+  tratamientos: [], tipoCambio: "",
+});
+
+export function calculoParaGuardar(c, moneda = c.monedaCosto) {
+  const medidas = c.forma === "redondo"
+    ? { diametro: num(c.diametro), altura: num(c.altura) }
+    : { largo: num(c.largo), ancho: num(c.ancho), altura: num(c.altura) };
+  const tratamientos = (c.tratamientos || []).map((t) => ({ nombre: t.nombre, costoKg: num(t.costoKg), moneda: monedaDe(t.moneda) }));
+  return {
+    forma: c.forma === "redondo" ? "redondo" : "bloque",
+    ...medidas,
+    densidad: num(c.densidad),
+    densidadNombre: c.densidadNombre || "",
+    material: c.material || "",
+    costoKg: num(c.costoKg),
+    monedaCosto: monedaDe(c.monedaCosto),
+    ...(tratamientos.length ? { tratamientos } : {}),
+    ...(necesitaTipoCambio(c, moneda) ? { tipoCambio: num(c.tipoCambio) } : {}),
+  };
+}

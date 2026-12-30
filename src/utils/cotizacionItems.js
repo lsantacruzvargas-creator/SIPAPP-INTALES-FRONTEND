@@ -58,6 +58,7 @@ export const itemDesdeDb = (item) => ({
   precio: item.precio,
   moneda: item.moneda || "PEN",
   imagenes: item.imagenes || [],
+  calculo: item.calculo || null,
   otGenerada: item.otGenerada || null,
   ocGenerada: item.ocGenerada || null,
   partidaOC: item.partidaOC || null,
