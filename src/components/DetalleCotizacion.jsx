@@ -484,6 +484,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
         if (i.diasEntrega !== "" && i.diasEntrega != null) it.diasEntrega = i.diasEntrega;
         if (i.subItems?.length > 0) it.subItems = i.subItems.map(s => s.texto).filter(Boolean);
         if (i.imagenes?.length > 0) it.imagenes = i.imagenes;
+        if (i.calculo) it.calculo = i.calculo;
         return it;
       }),
     };
@@ -1103,6 +1104,7 @@ export default function DetalleCotizacion({ cotizacion: inicial, onClose, onGuar
             generandoOC={preparandoOC}
             onVerOC={abrirOC}
             puedeVerPrecios={puedeVerPrecios}
+            moneda={form.moneda}
             esTomado={esTomado}
             infoPartida={(item) => infoPartidaItem(item, ocs)}
             sinAgregar={sinAgregarItems}

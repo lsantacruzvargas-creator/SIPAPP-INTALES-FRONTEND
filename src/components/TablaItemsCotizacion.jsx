@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { comprimirFoto } from "../utils/comprimirFoto";
 import SelectorCatalogoServicios from "./SelectorCatalogoServicios";
+import CalculadoraPrecio from "./CalculadoraPrecio";
 import ConfirmacionAccion from "./ConfirmacionAccion";
 import TablaScroll from "./TablaScroll";
 import ImagenProtegida from "./ImagenProtegida";
@@ -23,12 +24,13 @@ export default function TablaItemsCotizacion({
   tipo, puedeEditar, disabled, intentoGuardar, totalesMostrados, descuentoGlobal = 0,
   seleccionables = false, seleccionados = new Set(), onToggleSeleccion, onGenerarOT, generando = false, onVerOT, onQuitarOT,
   seleccionablesOC = false, seleccionadosOC = new Set(), onToggleSeleccionOC, onGenerarOC, generandoOC = false, onVerOC,
-  puedeVerPrecios = true, esTomado = () => false, infoPartida = () => null, sinAgregar = false,
+  puedeVerPrecios = true, esTomado = () => false, infoPartida = () => null, sinAgregar = false, moneda = "PEN",
 }) {
   const [catalogoOpen, setCatalogoOpen] = useState(false);
   const [errorImagen, setErrorImagen] = useState("");
   const [catalogoTarget, setCatalogoTarget] = useState(null); // null = "+ Agregar ítem de plantilla" (fusiona/crea fila); _key = agregar descripción a esa fila puntual
   const [confirmandoQuitarOT, setConfirmandoQuitarOT] = useState(null);
+  const [calculadora, setCalculadora] = useState(null); // { key }: null = fila nueva; _key = recalcula esa fila
 
   // `puedeEditar` es el permiso de rol (admin/asistente); `disabled` es un
   // bloqueo por estado del documento (anulado) que aplica incluso a quien
@@ -130,6 +132,13 @@ export default function TablaItemsCotizacion({
 
   const agregarItemManual = () => onItemsChange([...items, itemVacioServicio()]);
 
+  const aplicarCalculo = ({ descripcion, precio, calculo }) => {
+    onItemsChange(calculadora.key == null
+      ? [...items, { ...itemVacioServicio(), descripcion, precio, calculo }]
+      : items.map(i => (i._key === calculadora.key ? { ...i, descripcion, precio, calculo } : i)));
+    setCalculadora(null);
+  };
+
   // El tfoot (Subtotal/IGV/Total) solo se renderiza cuando puedeVerPrecios es
   // true (ver más abajo), así que aquí siempre hay 3 columnas de precio
   // (Precio unitario, Dsct, Precio total) + las 6 columnas fijas (Item,
@@ -161,6 +170,12 @@ export default function TablaItemsCotizacion({
             <button type="button" onClick={agregarItemManual}
               className="border border-sky-200 text-sky-700 text-sm px-4 py-2 rounded-lg hover:bg-sky-50 transition font-medium">
               + Agregar ítem manual
+            </button>
+          )}
+          {puedeAgregar && puedeVerPrecios && (
+            <button type="button" onClick={() => setCalculadora({ key: null })}
+              className="border border-sky-200 text-sky-700 text-sm px-4 py-2 rounded-lg hover:bg-sky-50 transition font-medium">
+              + Calcular precio
             </button>
           )}
           {puedeAgregar && tipo === "servicio" && (
@@ -352,6 +367,12 @@ export default function TablaItemsCotizacion({
                         onChange={(e) => handleItem(item._key, "precio", parseFloat(e.target.value) || 0)}
                         onWheel={(e) => e.target.blur()}
                         className={`w-full text-right ${editableItem(item) ? INP : "bg-transparent border-transparent text-sm px-2 py-1"} ${intentoGuardar && precioInvalido(item) ? "border-red-400 ring-1 ring-red-300" : ""}`} />
+                      {editableItem(item) && (
+                        <button type="button" onClick={() => setCalculadora({ key: item._key })}
+                          className="mt-1 block ml-auto text-xs text-gray-400 hover:text-sky-600 transition">
+                          {item.calculo ? "editar cálculo" : "calcular"}
+                        </button>
+                      )}
                     </td>
                   )}
                   {puedeVerPrecios && (
@@ -408,6 +429,15 @@ export default function TablaItemsCotizacion({
           onSeleccionar={agregarDesdeCatalogo}
           onSeleccionarGrupo={agregarGrupoCompleto}
           onClose={cerrarCatalogo}
+        />
+      )}
+
+      {calculadora && (
+        <CalculadoraPrecio
+          inicial={items.find(i => i._key === calculadora.key)}
+          moneda={moneda}
+          onAceptar={aplicarCalculo}
+          onClose={() => setCalculadora(null)}
         />
       )}
 
