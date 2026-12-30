@@ -18,6 +18,7 @@ const miles = (n, decimales) =>
 export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, onClose }) {
   const [descripcion, setDescripcion] = useState(inicial?.descripcion || "");
   const [calc, setCalc] = useState(() => ({ ...calculoVacio(), ...(inicial?.calculo || {}) }));
+  const [verTratamientos, setVerTratamientos] = useState(() => (inicial?.calculo?.tratamientos?.length || 0) > 0);
 
   useEffect(() => {
     const alPulsar = (e) => { if (e.key === "Escape") onClose(); };
@@ -87,7 +88,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
   return (
     <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl max-h-full overflow-y-auto">
+      <div className={`bg-white w-full ${verTratamientos ? "max-w-5xl" : "max-w-xl"} rounded-2xl shadow-2xl max-h-full overflow-y-auto`}>
         <div className="px-6 pt-5 pb-4 border-b border-gray-100 flex items-start justify-between gap-3">
           <div>
             <h4 className="font-semibold text-gray-800">Calcular precio por material</h4>
@@ -97,7 +98,9 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
             className="text-gray-400 hover:text-gray-700 text-xl leading-none shrink-0">✕</button>
         </div>
 
-        <div className="px-6 py-4 space-y-4">
+        {/* El panel de tratamientos abre a la derecha: el formulario conserva su ancho (36rem = max-w-xl). */}
+        <div className="md:flex">
+        <div className="px-6 py-4 space-y-4 md:w-[36rem] md:max-w-full md:shrink-0">
           <div>
             <label className={LBL}>Descripción del ítem</label>
             <input autoFocus value={descripcion} onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
@@ -167,31 +170,16 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
             </div>
           </div>
 
-          <details open={calc.tratamientos.length > 0} className="border border-gray-200 rounded-xl">
-            <summary className="px-4 py-2.5 text-sm text-gray-700 cursor-pointer select-none">
+          <button type="button" onClick={() => setVerTratamientos((v) => !v)} aria-expanded={verTratamientos}
+            className={`w-full flex items-center justify-between gap-3 border rounded-xl px-4 py-2.5 text-sm transition ${verTratamientos ? "border-sky-300 bg-sky-50 text-sky-800" : "border-gray-200 text-gray-700 hover:bg-gray-50"}`}>
+            <span>
               Tratamiento térmico <span className="text-gray-400">(opcional{calc.tratamientos.length > 0 ? ` — ${calc.tratamientos.length} elegido${calc.tratamientos.length !== 1 ? "s" : ""}` : ""})</span>
-            </summary>
-            <div className="px-4 pb-3 max-h-56 overflow-y-auto space-y-1">
-              <p className="text-[11px] text-gray-400 pb-1">Cada uno suma peso × tarifa por kilo al precio.</p>
-              {filasTratamiento.map((t) => {
-                const elegido = tratamientoElegido(t.nombre);
-                return (
-                  <div key={t.nombre} className="flex items-center gap-2">
-                    <label className="flex-1 flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={!!elegido} onChange={() => alternarTratamiento(t)}
-                        className="w-4 h-4 rounded border-gray-300 text-sky-600 focus:ring-sky-400" />
-                      {t.nombre}
-                    </label>
-                    <span className="text-xs text-gray-400 w-12 text-right">{SIMBOLO[t.moneda]}/kg</span>
-                    <input type="number" min="0" step="any" disabled={!elegido} aria-label={`Tarifa por kilo de ${t.nombre}`}
-                      value={elegido ? elegido.costoKg : t.costo}
-                      onChange={(e) => cambiarTarifa(t.nombre, e.target.value)}
-                      className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-sky-300 disabled:bg-gray-50 disabled:text-gray-400" />
-                  </div>
-                );
-              })}
-            </div>
-          </details>
+            </span>
+            <svg className={`w-4 h-4 shrink-0 transition-transform ${verTratamientos ? "rotate-180" : ""}`}
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
 
           {pideTC && (
             <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -222,6 +210,33 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
               </p>
             )}
           </div>
+        </div>
+
+        {verTratamientos && (
+          <div className="flex-1 min-w-0 px-6 py-4 border-t md:border-t-0 md:border-l border-gray-100">
+            <p className="text-sm font-medium text-gray-700">Tratamiento térmico</p>
+            <p className="text-[11px] text-gray-400 mt-0.5 mb-3">Cada uno suma peso × tarifa por kilo al precio.</p>
+            <div className="space-y-1.5">
+              {filasTratamiento.map((t) => {
+                const elegido = tratamientoElegido(t.nombre);
+                return (
+                  <div key={t.nombre} className="flex items-center gap-2">
+                    <label className="flex-1 flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input type="checkbox" checked={!!elegido} onChange={() => alternarTratamiento(t)}
+                        className="w-4 h-4 rounded border-gray-300 text-sky-600 focus:ring-sky-400" />
+                      {t.nombre}
+                    </label>
+                    <span className="text-xs text-gray-400 w-12 text-right">{SIMBOLO[t.moneda]}/kg</span>
+                    <input type="number" min="0" step="any" disabled={!elegido} aria-label={`Tarifa por kilo de ${t.nombre}`}
+                      value={elegido ? elegido.costoKg : t.costo}
+                      onChange={(e) => cambiarTarifa(t.nombre, e.target.value)}
+                      className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-sky-300 disabled:bg-gray-50 disabled:text-gray-400" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         </div>
 
         <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
