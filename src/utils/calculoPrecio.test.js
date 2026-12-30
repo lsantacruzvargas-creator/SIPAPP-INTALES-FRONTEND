@@ -74,3 +74,26 @@ test("calculoParaGuardar lleva tratamientos y tipo de cambio solo si se usan", (
   assert.equal("tratamientos" in simple, false);
   assert.equal("tipoCambio" in simple, false);
 });
+
+// Tubo Ø280 con hueco Ø200 × 78 mm: 3.1416 × (140² − 100²) × 78 = 2 352 430.08 mm³.
+const tubo = { forma: "tubo", diametro: 280, diametroInterior: 200, altura: 78, densidad: 7.85, costoKg: 6 };
+
+test("tubo o barra perforada: cilindro exterior menos el hueco", () => {
+  assert.ok(Math.abs(volumenMm3(tubo) - 2352430.08) < 1e-6);
+  assert.ok(Math.abs(volumenMm3(tubo) - (volumenMm3(redondo) - volumenMm3({ ...redondo, diametro: 200 }))) < 1e-6);
+  assert.equal(precioCalculado(tubo), 110.8);
+});
+
+test("tubo: sin hueco o con hueco igual o mayor al diámetro exterior no es válido", () => {
+  assert.equal(calculoValido(tubo), true);
+  assert.equal(calculoValido({ ...tubo, diametroInterior: "" }), false);
+  assert.equal(calculoValido({ ...tubo, diametroInterior: 280 }), false);
+  assert.equal(calculoValido({ ...tubo, diametroInterior: 300 }), false);
+});
+
+test("calculoParaGuardar del tubo lleva los dos diámetros y la longitud", () => {
+  assert.deepEqual(
+    calculoParaGuardar({ ...tubo, largo: "5", monedaCosto: "PEN" }),
+    { forma: "tubo", diametro: 280, diametroInterior: 200, altura: 78, densidad: 7.85, densidadNombre: "", material: "", costoKg: 6, monedaCosto: "PEN" },
+  );
+});

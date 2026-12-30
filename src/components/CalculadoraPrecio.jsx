@@ -66,6 +66,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
   const valido = calculoValido(calc, moneda);
   const desglose = desgloseCalculo(calc, moneda);
   const pideTC = necesitaTipoCambio(calc, moneda);
+  const huecoInvalido = calc.forma === "tubo" && Number(calc.diametro) > 0 && Number(calc.diametroInterior) >= Number(calc.diametro);
   // Un tratamiento guardado que ya no está en la tabla se sigue mostrando para poder quitarlo.
   const filasTratamiento = [
     ...TRATAMIENTOS,
@@ -110,7 +111,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
           <div>
             <span className={LBL}>Volumen (medidas en mm)</span>
             <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden mb-3">
-              {[["bloque", "Cuadrado"], ["redondo", "Redondo"]].map(([valor, texto]) => (
+              {[["bloque", "Cuadrado"], ["redondo", "Redondo"], ["tubo", "Tubo / perforado"]].map(([valor, texto]) => (
                 <button type="button" key={valor} onClick={() => setCalc((c) => ({ ...c, forma: valor }))}
                   className={`px-4 py-1.5 text-sm transition ${calc.forma === valor ? "bg-sky-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
                   {texto}
@@ -118,7 +119,13 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
               ))}
             </div>
             <div className="grid grid-cols-3 gap-3">
-              {calc.forma === "redondo" ? (
+              {calc.forma === "tubo" ? (
+                <>
+                  {medida("diametro", "Diámetro mayor")}
+                  {medida("diametroInterior", "Diámetro menor")}
+                  {medida("altura", "Longitud")}
+                </>
+              ) : calc.forma === "redondo" ? (
                 <>
                   {medida("diametro", "Diámetro")}
                   {medida("altura", "Altura")}
@@ -132,6 +139,10 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
               )}
             </div>
           </div>
+
+          {huecoInvalido && (
+            <p className="text-xs text-red-500 -mt-2">El diámetro menor debe ser más pequeño que el diámetro mayor.</p>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">

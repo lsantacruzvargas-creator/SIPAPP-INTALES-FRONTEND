@@ -68,11 +68,20 @@ const num = (v) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+export const FORMAS = ["bloque", "redondo", "tubo"];
+
 // 3.1416 y no Math.PI: es el valor del Excel, y el vendedor compara contra él.
 const PI_EXCEL = 3.1416;
 
 // Medidas en mm → mm³.
 export function volumenMm3(c) {
+  // Tubo o barra perforada: el cilindro de fuera menos el hueco. Un hueco igual o mayor que el
+  // diámetro exterior no es una pieza: volumen 0, y el cálculo no es válido.
+  if (c.forma === "tubo") {
+    const fuera = num(c.diametro) / 2;
+    const dentro = num(c.diametroInterior) / 2;
+    return dentro > 0 && dentro < fuera ? PI_EXCEL * (fuera * fuera - dentro * dentro) * num(c.altura) : 0;
+  }
   if (c.forma === "redondo") {
     const radio = num(c.diametro) / 2;
     return PI_EXCEL * radio * radio * num(c.altura);
@@ -119,18 +128,21 @@ export const calculoValido = (c, moneda = c.monedaCosto) =>
   && (!necesitaTipoCambio(c, moneda) || num(c.tipoCambio) > 0);
 
 export const calculoVacio = () => ({
-  forma: "bloque", largo: "", ancho: "", altura: "", diametro: "",
+  forma: "bloque", largo: "", ancho: "", altura: "", diametro: "", diametroInterior: "",
   densidad: "", densidadNombre: "", material: "", costoKg: "", monedaCosto: "PEN",
   tratamientos: [], tipoCambio: "",
 });
 
 export function calculoParaGuardar(c, moneda = c.monedaCosto) {
-  const medidas = c.forma === "redondo"
-    ? { diametro: num(c.diametro), altura: num(c.altura) }
-    : { largo: num(c.largo), ancho: num(c.ancho), altura: num(c.altura) };
+  const forma = FORMAS.includes(c.forma) ? c.forma : "bloque";
+  const medidas = forma === "tubo"
+    ? { diametro: num(c.diametro), diametroInterior: num(c.diametroInterior), altura: num(c.altura) }
+    : forma === "redondo"
+      ? { diametro: num(c.diametro), altura: num(c.altura) }
+      : { largo: num(c.largo), ancho: num(c.ancho), altura: num(c.altura) };
   const tratamientos = (c.tratamientos || []).map((t) => ({ nombre: t.nombre, costoKg: num(t.costoKg), moneda: monedaDe(t.moneda) }));
   return {
-    forma: c.forma === "redondo" ? "redondo" : "bloque",
+    forma,
     ...medidas,
     densidad: num(c.densidad),
     densidadNombre: c.densidadNombre || "",
