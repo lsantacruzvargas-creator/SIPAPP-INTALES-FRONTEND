@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { fetchAuth } from "../utils/fetchAuth";
 import {
   DENSIDADES, MATERIALES, TRATAMIENTOS, UTILIDADES, volumenMm3, pesoKg, totalesCalculo, calculoValido, materialValido,
-  materialVacio, normalizarCalculo, calculoParaGuardar, necesitaTipoCambio, desarrolloValido, totalDesarrollo,
+  materialVacio, normalizarCalculo, calculoParaGuardar, necesitaTipoCambio, desarrolloValido, totalDesarrollo, totalMaquinas,
 } from "../utils/calculoPrecio";
 
 const INP = "border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-300 w-full transition";
@@ -83,9 +83,104 @@ function ModalDesarrollo({ filas, moneda, onAceptar, onClose }) {
   );
 }
 
+// Ventana de horas máquina de un material: las máquinas del módulo Máquinas con su tarifa por hora
+// (solo lectura); el vendedor escribe las horas de las que usa y se suma tarifa × horas.
+function ModalMaquinas({ elegidas, moneda, tipoCambio, onAceptar, onClose }) {
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const alPulsar = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, [onClose]);
+
+  useEffect(() => {
+    fetchAuth("/maquinas")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((maquinas) => {
+        const usada = (id) => elegidas.find((q) => String(q.maquina) === String(id));
+        // Una máquina ya elegida conserva la tarifa con que se calculó, y sigue en la lista aunque
+        // hoy esté inactiva o ya no exista, para poder quitarla.
+        setLista([
+          ...maquinas.filter((q) => q.activo !== false || usada(q._id))
+            .map((q) => ({ maquina: q._id, nombre: q.nombre, tarifaHora: usada(q._id)?.tarifaHora ?? q.tarifaHora, horas: usada(q._id)?.horas ?? "" })),
+          ...elegidas.filter((q) => !maquinas.some((x) => String(x._id) === String(q.maquina))),
+        ]);
+      })
+      .catch(() => { setError("No se pudo cargar la lista de máquinas."); setLista([]); });
+  }, [elegidas]);
+
+  const usadas = (lista || []).filter((q) => Number(q.horas) > 0);
+  const enSoles = totalMaquinas(usadas, "PEN");
+
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl max-h-full flex flex-col">
+        <div className="px-6 pt-5 pb-4 border-b border-gray-100">
+          <h4 className="font-semibold text-gray-800">Horas máquina</h4>
+          <p className="text-xs text-gray-500 mt-0.5">Escribe las horas de cada máquina que use este material. La tarifa viene del módulo Máquinas.</p>
+        </div>
+        <div className="px-6 py-4 overflow-y-auto">
+          {lista === null ? (
+            <p className="text-sm text-gray-400">Cargando máquinas…</p>
+          ) : error ? (
+            <p className="text-sm text-red-500">{error}</p>
+          ) : lista.length === 0 ? (
+            <p className="text-sm text-gray-500">No hay máquinas registradas. Se crean en el módulo Máquinas.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-gray-500 border-b border-gray-100">
+                  <th className="text-left font-medium py-1.5">Máquina</th>
+                  <th className="text-right font-medium py-1.5 w-24">Tarifa (S/ por hora)</th>
+                  <th className="text-right font-medium py-1.5 w-24">Horas</th>
+                  <th className="text-right font-medium py-1.5 w-28">Costo (S/)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((q) => (
+                  <tr key={q.maquina} className="border-b border-gray-50">
+                    <td className="py-1.5 pr-2 text-gray-700">{q.nombre}</td>
+                    <td className="py-1.5 text-right text-gray-500 tabular-nums">{miles(Number(q.tarifaHora) || 0, 2)}</td>
+                    <td className="py-1.5 pl-2">
+                      <input type="number" min="0" step="any" value={q.horas} placeholder="0" aria-label={`Horas de ${q.nombre}`}
+                        onChange={(e) => setLista((l) => l.map((x) => (x.maquina === q.maquina ? { ...x, horas: e.target.value } : x)))}
+                        className={`${INP} text-right py-1!`} />
+                    </td>
+                    <td className="py-1.5 text-right text-gray-700 tabular-nums">{miles(totalMaquinas([q], "PEN"), 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-gray-600">Total <span className="font-bold text-gray-900 tabular-nums">S/ {miles(enSoles, 2)}</span></p>
+            {moneda === "USD" && (
+              <p className="text-xs text-amber-700">
+                {Number(tipoCambio) > 0
+                  ? `En la cotización: US$ ${miles(totalMaquinas(usadas, "USD", tipoCambio), 2)} (tipo de cambio ${tipoCambio})`
+                  : "Se pasa a dólares con el tipo de cambio del cálculo."}
+              </p>
+            )}
+          </div>
+          <div className="flex gap-3">
+            <button type="button" onClick={onClose}
+              className="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-50 transition">Cancelar</button>
+            <button type="button" disabled={lista === null || !!error} onClick={() => onAceptar(usadas)}
+              className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-sky-700 transition font-medium disabled:opacity-50">Aceptar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Calculadora del costo de un ítem por sus materiales — hoja «COTI MATERIAL» del Excel del vendedor.
 // Cada material: PV = ρ × Cm × V, tratamientos térmicos (peso × tarifa), horas hombre, horas máquina
-// y costos por desarrollo. Sobre la suma va la utilidad. Devuelve el cálculo para guardarlo con el
+// (máquinas del módulo × horas) y costos por desarrollo. Sobre la suma va la utilidad. Devuelve el cálculo para guardarlo con el
 // ítem como borrador: el precio de la fila no cambia hasta que el vendedor lo copia.
 export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, onClose }) {
   const [descripcion, setDescripcion] = useState(inicial?.descripcion || "");
@@ -93,13 +188,14 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
   const [activo, setActivo] = useState(0);
   const [verTratamientos, setVerTratamientos] = useState(() => (inicial?.calculo?.materiales?.[0]?.tratamientos?.length || inicial?.calculo?.tratamientos?.length || 0) > 0);
   const [desarrolloAbierto, setDesarrolloAbierto] = useState(false);
+  const [maquinasAbierto, setMaquinasAbierto] = useState(false);
 
   useEffect(() => {
-    // Con la ventana de desarrollo encima, Escape la cierra a ella (tiene su propio listener).
-    const alPulsar = (e) => { if (e.key === "Escape" && !desarrolloAbierto) onClose(); };
+    // Con una ventana secundaria encima, Escape la cierra a ella (tiene su propio listener).
+    const alPulsar = (e) => { if (e.key === "Escape" && !desarrolloAbierto && !maquinasAbierto) onClose(); };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [onClose, desarrolloAbierto]);
+  }, [onClose, desarrolloAbierto, maquinasAbierto]);
 
   // Un cálculo guardado conserva el tipo de cambio con que se hizo; uno nuevo toma el vigente de la app.
   useEffect(() => {
@@ -376,7 +472,14 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
                 <input disabled aria-label="Tratamiento térmico" value={`${simbolo} ${miles(costos.tratamientos, 2)}`} className={INP_RO} />
               </Fila>
               {monto("horasHombre", "Horas hombre")}
-              {monto("horasMaquina", "Horas máquina")}
+              <Fila label={(
+                <button type="button" onClick={() => setMaquinasAbierto(true)}
+                  className="border border-sky-200 text-sky-700 text-xs px-3 py-1.5 rounded-lg hover:bg-sky-50 transition font-medium">
+                  {mat.maquinas.length > 0 ? `Editar horas máquina (${mat.maquinas.length})` : "Agregar horas máquina"}
+                </button>
+              )}>
+                <input disabled aria-label="Horas máquina" value={`${simbolo} ${miles(costos.horasMaquina, 2)}`} className={INP_RO} />
+              </Fila>
               <Fila label={(
                 <button type="button" onClick={() => setDesarrolloAbierto(true)}
                   className="border border-sky-200 text-sky-700 text-xs px-3 py-1.5 rounded-lg hover:bg-sky-50 transition font-medium">
@@ -438,6 +541,16 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
           </button>
         </div>
       </div>
+
+      {maquinasAbierto && (
+        <ModalMaquinas
+          elegidas={mat.maquinas}
+          moneda={moneda}
+          tipoCambio={calc.tipoCambio}
+          onAceptar={(maquinas) => { cambiarMaterial({ maquinas, horasMaquina: "" }); setMaquinasAbierto(false); }}
+          onClose={() => setMaquinasAbierto(false)}
+        />
+      )}
 
       {desarrolloAbierto && (
         <ModalDesarrollo

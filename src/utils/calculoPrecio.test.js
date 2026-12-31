@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   volumenMm3, pesoKg, costosMaterial, totalesCalculo, calculoValido, materialValido, calculoParaGuardar, necesitaTipoCambio,
   normalizarCalculo, precioDeCalculo, desarrolloValido, totalDesarrollo, materialVacio,
-  DENSIDADES, MATERIALES, TRATAMIENTOS,
+  DENSIDADES, MATERIALES, TRATAMIENTOS, totalMaquinas,
 } from "./calculoPrecio.js";
 
 // Valores de la hoja «COTI MATERIAL» de COMO COTIZAR.xlsx.
@@ -147,4 +147,33 @@ test("la cantidad que fue por ítem pasa a los materiales que no traen la suya",
   const n = normalizarCalculo({ cantidad: 10, materiales: [bloque, { ...redondo, cantidad: 2 }], utilidad: 20 });
   assert.deepEqual(n.materiales.map((m) => m.cantidad), [10, 2]);
   assert.equal("cantidad" in n, false);
+});
+
+test("horas máquina: suma de tarifa × horas de cada máquina, una sola vez por material", () => {
+  const maquinas = [{ maquina: "a", nombre: "Torno CNC", tarifaHora: 60, horas: "2.5" }, { maquina: "b", nombre: "Fresadora", tarifaHora: 45, horas: 4 }];
+  // Con máquinas, el monto suelto anterior ya no cuenta.
+  const m = { ...bloque, cantidad: 10, horasMaquina: 999, maquinas };
+  assert.equal(costosMaterial(m, "PEN").horasMaquina, 330);
+  assert.equal(costosMaterial(m, "PEN").total, 1828.86);
+  // La tarifa del módulo está en soles: una cotización en dólares la convierte.
+  assert.equal(totalMaquinas(maquinas, "USD", 3.3), 100);
+  const soloMaquinas = { ...bloque, monedaCosto: "USD", maquinas };
+  assert.equal(necesitaTipoCambio(calc([soloMaquinas]), "USD"), true);
+  assert.equal(necesitaTipoCambio(calc([{ ...soloMaquinas, maquinas: [] }]), "USD"), false);
+  const guardado = calculoParaGuardar(calc([{ ...bloque, maquinas: [...maquinas, { maquina: "c", nombre: "Sierra", tarifaHora: 20, horas: "" }] }]), "PEN");
+  assert.equal(guardado.materiales[0].horasMaquina, 330);
+  assert.deepEqual(guardado.materiales[0].maquinas, [
+    { maquina: "a", nombre: "Torno CNC", tarifaHora: 60, horas: 2.5 }, { maquina: "b", nombre: "Fresadora", tarifaHora: 45, horas: 4 },
+  ]);
+});
+
+test("un cálculo anterior a la lista de máquinas conserva su monto de horas máquina", () => {
+  const n = normalizarCalculo({ materiales: [{ ...bloque, horasMaquina: 80 }], utilidad: 0 });
+  assert.deepEqual(n.materiales[0].maquinas, []);
+  assert.equal(costosMaterial(n.materiales[0], "PEN").horasMaquina, 80);
+  assert.equal(calculoParaGuardar(n, "PEN").materiales[0].horasMaquina, 80);
+});
+
+test("el acabado oscuro va en soles", () => {
+  assert.deepEqual(TRATAMIENTOS.find((t) => t.nombre === "Acabado oscuro"), { nombre: "Acabado oscuro", costo: 12, moneda: "PEN" });
 });

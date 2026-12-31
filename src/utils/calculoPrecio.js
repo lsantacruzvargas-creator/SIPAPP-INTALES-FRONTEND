@@ -44,7 +44,8 @@ export const MATERIALES = [
   { nombre: "Fierro fundido", costo: 16, moneda: "PEN" },
 ];
 
-// Tarifa por kilo de pieza. Las de Bohler y el Chronit están en soles en el Excel.
+// Tarifa por kilo de pieza. Las de Bohler y el Chronit están en soles en el Excel; el acabado oscuro
+// también va en soles (corrección del usuario, 2026-12-31).
 export const TRATAMIENTOS = [
   { nombre: "Temple cuchillas", costo: 4, moneda: "USD" },
   { nombre: "Sub cero cuchillas", costo: 1, moneda: "USD" },
@@ -57,7 +58,7 @@ export const TRATAMIENTOS = [
   { nombre: "3er nitrurado", costo: 11.6, moneda: "USD" },
   { nombre: "Cementado 0.9-1 mm profundidad", costo: 5.6, moneda: "USD" },
   { nombre: "Cementado 1-2 mm profundidad", costo: 6.5, moneda: "USD" },
-  { nombre: "Acabado oscuro", costo: 12, moneda: "USD" },
+  { nombre: "Acabado oscuro", costo: 12, moneda: "PEN" },
   { nombre: "Temple y revenido (Bohler)", costo: 18.2, moneda: "PEN" },
   { nombre: "Sub cero (Bohler)", costo: 6.1, moneda: "PEN" },
   { nombre: "Templado de Chronit", costo: 12.3, moneda: "PEN" },
@@ -106,7 +107,7 @@ export const UTILIDADES = [20, 25, 30, 35];
 export const materialVacio = () => ({
   cantidad: 1, forma: "bloque", largo: "", ancho: "", altura: "", diametro: "", diametroInterior: "",
   densidad: "", densidadNombre: "", material: "", costoKg: "", monedaCosto: "PEN",
-  tratamientos: [], horasHombre: "", horasMaquina: "", desarrollo: [],
+  tratamientos: [], horasHombre: "", horasMaquina: "", maquinas: [], desarrollo: [],
 });
 
 export const calculoVacio = () => ({ materiales: [materialVacio()], utilidad: UTILIDADES[0], tipoCambio: "" });
@@ -115,7 +116,7 @@ export const calculoVacio = () => ({ materiales: [materialVacio()], utilidad: UT
 // guardado (2026-12-30) era un solo material con sus campos sueltos y sin utilidad: se lee como tal.
 export function normalizarCalculo(c) {
   if (!c) return calculoVacio();
-  const material = (m) => ({ ...materialVacio(), ...m, tratamientos: m.tratamientos || [], desarrollo: m.desarrollo || [] });
+  const material = (m) => ({ ...materialVacio(), ...m, tratamientos: m.tratamientos || [], maquinas: m.maquinas || [], desarrollo: m.desarrollo || [] });
   if (!Array.isArray(c.materiales) || !c.materiales.length) {
     const { tipoCambio, ...suelto } = c;
     return { materiales: [material(suelto)], utilidad: 0, tipoCambio: tipoCambio ?? "" };
@@ -127,11 +128,21 @@ export function normalizarCalculo(c) {
 
 const cantidadDe = (m) => (m.cantidad === undefined ? 1 : num(m.cantidad));
 
+// Horas máquina: las máquinas del módulo Máquinas que usa el material, cada una tarifa por hora ×
+// horas. La tarifa del módulo está en soles; se guarda la del momento junto con el cálculo.
+const costoMaquinas = (maquinas, moneda, tc) =>
+  (maquinas || []).reduce((s, q) => s + num(q.horas) * aMoneda(num(q.tarifaHora), "PEN", moneda, num(tc)), 0);
+export const totalMaquinas = (maquinas, moneda, tc) => r2(costoMaquinas(maquinas, moneda, tc));
+
+// Un cálculo anterior a la lista de máquinas (2026-12-31) trae las horas máquina como monto suelto.
+const horasMaquinaDe = (m, moneda, tc) =>
+  ((m.maquinas || []).length ? costoMaquinas(m.maquinas, moneda, tc) : num(m.horasMaquina));
+
 // Costo de un material del ítem, en `moneda`. Cada material lleva su cantidad (un ítem usa distintas
 // cantidades de cada uno): el material (PV = ρ × Cm × V) y sus tratamientos térmicos (peso × tarifa)
-// van por pieza y se multiplican por ella; horas hombre, horas máquina y costos por desarrollo se
-// escriben como monto, ya en la moneda de la cotización, y entran una sola vez (decisión del usuario,
-// 2026-12-30).
+// van por pieza y se multiplican por ella; horas hombre y costos por desarrollo se escriben como
+// monto, ya en la moneda de la cotización, y junto con las horas máquina entran una sola vez
+// (decisión del usuario, 2026-12-30).
 export function costosMaterial(m, moneda, tipoCambio) {
   const peso = pesoKg(m) * cantidadDe(m);
   const tc = num(tipoCambio);
@@ -139,7 +150,7 @@ export function costosMaterial(m, moneda, tipoCambio) {
   const material = monto({ costoKg: m.costoKg, moneda: m.monedaCosto });
   const tratamientos = (m.tratamientos || []).reduce((s, t) => s + monto(t), 0);
   const horasHombre = num(m.horasHombre);
-  const horasMaquina = num(m.horasMaquina);
+  const horasMaquina = horasMaquinaDe(m, moneda, tc);
   const desarrollo = totalDesarrollo(m.desarrollo);
   return {
     material: r2(material), tratamientos: r2(tratamientos), horasHombre: r2(horasHombre), horasMaquina: r2(horasMaquina),
@@ -156,9 +167,10 @@ export const desarrolloValido = (filas) =>
 
 const necesitaTC = (m, moneda) =>
   [{ costoKg: m.costoKg, moneda: m.monedaCosto }, ...(m.tratamientos || [])]
-    .some((x) => num(x.costoKg) > 0 && monedaDe(x.moneda) !== monedaDe(moneda));
+    .some((x) => num(x.costoKg) > 0 && monedaDe(x.moneda) !== monedaDe(moneda))
+  || (monedaDe(moneda) !== "PEN" && (m.maquinas || []).some((q) => num(q.horas) > 0 && num(q.tarifaHora) > 0));
 
-// Algún costo por kilo está en otra moneda que la cotización.
+// Algún costo por kilo, o la tarifa de una máquina, está en otra moneda que la cotización.
 export const necesitaTipoCambio = (calc, moneda) => calc.materiales.some((m) => necesitaTC(m, moneda));
 
 export const materialValido = (m) =>
@@ -183,7 +195,7 @@ export const calculoValido = (calc, moneda) =>
 export const precioDeCalculo = (calculo, moneda) =>
   (calculo?.precio != null ? num(calculo.precio) : totalesCalculo(normalizarCalculo(calculo), moneda).precio);
 
-function materialParaGuardar(m) {
+function materialParaGuardar(m, moneda, tipoCambio) {
   const forma = FORMAS.includes(m.forma) ? m.forma : "bloque";
   const medidas = forma === "tubo"
     ? { diametro: num(m.diametro), diametroInterior: num(m.diametroInterior), altura: num(m.altura) }
@@ -193,6 +205,8 @@ function materialParaGuardar(m) {
   const tratamientos = (m.tratamientos || []).map((t) => ({ nombre: t.nombre, costoKg: num(t.costoKg), moneda: monedaDe(t.moneda) }));
   const desarrollo = (m.desarrollo || []).filter((d) => !filaVacia(d))
     .map((d) => ({ descripcion: String(d.descripcion).trim(), precio: num(d.precio) }));
+  const maquinas = (m.maquinas || []).filter((q) => num(q.horas) > 0)
+    .map((q) => ({ maquina: q.maquina, nombre: q.nombre, tarifaHora: num(q.tarifaHora), horas: num(q.horas) }));
   return {
     cantidad: cantidadDe(m),
     forma,
@@ -204,7 +218,9 @@ function materialParaGuardar(m) {
     monedaCosto: monedaDe(m.monedaCosto),
     ...(tratamientos.length ? { tratamientos } : {}),
     horasHombre: num(m.horasHombre),
-    horasMaquina: num(m.horasMaquina),
+    // Monto total, en la moneda de la cotización: es lo que se segrega por centro de costo.
+    horasMaquina: r2(horasMaquinaDe({ ...m, maquinas }, moneda, tipoCambio)),
+    ...(maquinas.length ? { maquinas } : {}),
     ...(desarrollo.length ? { desarrollo } : {}),
   };
 }
@@ -212,7 +228,7 @@ function materialParaGuardar(m) {
 // `precio` es el unitario calculado: queda como borrador en el ítem, no reemplaza su precio.
 export function calculoParaGuardar(calc, moneda) {
   return {
-    materiales: calc.materiales.map(materialParaGuardar),
+    materiales: calc.materiales.map((m) => materialParaGuardar(m, moneda, calc.tipoCambio)),
     utilidad: num(calc.utilidad),
     ...(necesitaTipoCambio(calc, moneda) ? { tipoCambio: num(calc.tipoCambio) } : {}),
     precio: totalesCalculo(calc, moneda).precio,
