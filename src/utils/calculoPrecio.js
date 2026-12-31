@@ -104,12 +104,12 @@ function aMoneda(monto, de, a, tc) {
 export const UTILIDADES = [20, 25, 30, 35];
 
 export const materialVacio = () => ({
-  forma: "bloque", largo: "", ancho: "", altura: "", diametro: "", diametroInterior: "",
+  cantidad: 1, forma: "bloque", largo: "", ancho: "", altura: "", diametro: "", diametroInterior: "",
   densidad: "", densidadNombre: "", material: "", costoKg: "", monedaCosto: "PEN",
   tratamientos: [], horasHombre: "", horasMaquina: "", desarrollo: [],
 });
 
-export const calculoVacio = () => ({ cantidad: 1, materiales: [materialVacio()], utilidad: UTILIDADES[0], tipoCambio: "" });
+export const calculoVacio = () => ({ materiales: [materialVacio()], utilidad: UTILIDADES[0], tipoCambio: "" });
 
 // Un ítem puede llevar varios materiales (un sujetador con acero y bronce). El primer formato
 // guardado (2026-12-30) era un solo material con sus campos sueltos y sin utilidad: se lee como tal.
@@ -118,17 +118,22 @@ export function normalizarCalculo(c) {
   const material = (m) => ({ ...materialVacio(), ...m, tratamientos: m.tratamientos || [], desarrollo: m.desarrollo || [] });
   if (!Array.isArray(c.materiales) || !c.materiales.length) {
     const { tipoCambio, ...suelto } = c;
-    return { cantidad: 1, materiales: [material(suelto)], utilidad: 0, tipoCambio: tipoCambio ?? "" };
+    return { materiales: [material(suelto)], utilidad: 0, tipoCambio: tipoCambio ?? "" };
   }
-  return { cantidad: num(c.cantidad) || 1, materiales: c.materiales.map(material), utilidad: num(c.utilidad), tipoCambio: c.tipoCambio ?? "" };
+  // Por unas horas (2026-12-30) la cantidad fue una sola por ítem: pasa a cada material que no traiga la suya.
+  const materiales = c.materiales.map((m) => material({ ...m, cantidad: m.cantidad ?? c.cantidad ?? 1 }));
+  return { materiales, utilidad: num(c.utilidad), tipoCambio: c.tipoCambio ?? "" };
 }
 
-// Costo de un material del ítem para `cantidad` piezas, en `moneda`: el material (PV = ρ × Cm × V)
-// y sus tratamientos térmicos (peso × tarifa) van por pieza y se multiplican por la cantidad; horas
-// hombre, horas máquina y costos por desarrollo se escriben como monto del lote, ya en la moneda de
-// la cotización, y entran una sola vez (decisión del usuario, 2026-12-30).
-export function costosMaterial(m, moneda, tipoCambio, cantidad = 1) {
-  const peso = pesoKg(m) * cantidad;
+const cantidadDe = (m) => (m.cantidad === undefined ? 1 : num(m.cantidad));
+
+// Costo de un material del ítem, en `moneda`. Cada material lleva su cantidad (un ítem usa distintas
+// cantidades de cada uno): el material (PV = ρ × Cm × V) y sus tratamientos térmicos (peso × tarifa)
+// van por pieza y se multiplican por ella; horas hombre, horas máquina y costos por desarrollo se
+// escriben como monto, ya en la moneda de la cotización, y entran una sola vez (decisión del usuario,
+// 2026-12-30).
+export function costosMaterial(m, moneda, tipoCambio) {
+  const peso = pesoKg(m) * cantidadDe(m);
   const tc = num(tipoCambio);
   const monto = (x) => peso * aMoneda(num(x.costoKg), x.moneda, moneda, tc);
   const material = monto({ costoKg: m.costoKg, moneda: m.monedaCosto });
@@ -157,25 +162,21 @@ const necesitaTC = (m, moneda) =>
 export const necesitaTipoCambio = (calc, moneda) => calc.materiales.some((m) => necesitaTC(m, moneda));
 
 export const materialValido = (m) =>
-  volumenMm3(m) > 0 && num(m.densidad) > 0 && num(m.costoKg) > 0
+  cantidadDe(m) > 0 && volumenMm3(m) > 0 && num(m.densidad) > 0 && num(m.costoKg) > 0
   && (m.tratamientos || []).every((t) => num(t.costoKg) > 0)
   && desarrolloValido(m.desarrollo);
 
-const cantidadDe = (calc) => (calc.cantidad === undefined ? 1 : num(calc.cantidad));
-
-// Costo = suma de los materiales para toda la cantidad; la utilidad es un porcentaje de ese costo, una
-// sola por ítem. `total` es el lote completo y `precio` el unitario que va a la fila (total / cantidad).
+// Costo = suma de los materiales, que es lo que cuesta una unidad del ítem; la utilidad es un
+// porcentaje de ese costo, una sola por ítem. `precio` es el unitario que va a la fila.
 export function totalesCalculo(calc, moneda) {
-  const cantidad = cantidadDe(calc);
-  const materiales = calc.materiales.map((m) => costosMaterial(m, moneda, calc.tipoCambio, cantidad));
+  const materiales = calc.materiales.map((m) => costosMaterial(m, moneda, calc.tipoCambio));
   const costo = r2(materiales.reduce((s, m) => s + m.total, 0));
   const utilidad = r2(costo * num(calc.utilidad) / 100);
-  const total = r2(costo + utilidad);
-  return { materiales, costo, utilidad, total, precio: cantidad > 0 ? r2(total / cantidad) : 0 };
+  return { materiales, costo, utilidad, precio: r2(costo + utilidad) };
 }
 
 export const calculoValido = (calc, moneda) =>
-  cantidadDe(calc) > 0 && calc.materiales.length > 0 && calc.materiales.every(materialValido)
+  calc.materiales.length > 0 && calc.materiales.every(materialValido)
   && (!necesitaTipoCambio(calc, moneda) || num(calc.tipoCambio) > 0);
 
 // Precio del cálculo guardado en un ítem (los del primer formato no lo traen: se recalcula).
@@ -193,6 +194,7 @@ function materialParaGuardar(m) {
   const desarrollo = (m.desarrollo || []).filter((d) => !filaVacia(d))
     .map((d) => ({ descripcion: String(d.descripcion).trim(), precio: num(d.precio) }));
   return {
+    cantidad: cantidadDe(m),
     forma,
     ...medidas,
     densidad: num(m.densidad),
@@ -210,7 +212,6 @@ function materialParaGuardar(m) {
 // `precio` es el unitario calculado: queda como borrador en el ítem, no reemplaza su precio.
 export function calculoParaGuardar(calc, moneda) {
   return {
-    cantidad: cantidadDe(calc),
     materiales: calc.materiales.map(materialParaGuardar),
     utilidad: num(calc.utilidad),
     ...(necesitaTipoCambio(calc, moneda) ? { tipoCambio: num(calc.tipoCambio) } : {}),

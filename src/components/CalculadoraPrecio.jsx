@@ -89,11 +89,7 @@ function ModalDesarrollo({ filas, moneda, onAceptar, onClose }) {
 // ítem como borrador: el precio de la fila no cambia hasta que el vendedor lo copia.
 export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, onClose }) {
   const [descripcion, setDescripcion] = useState(inicial?.descripcion || "");
-  // Sin cantidad guardada en el cálculo, parte de la cantidad de la fila.
-  const [calc, setCalc] = useState(() => ({
-    ...normalizarCalculo(inicial?.calculo),
-    cantidad: inicial?.calculo?.cantidad ?? inicial?.cantidad ?? 1,
-  }));
+  const [calc, setCalc] = useState(() => normalizarCalculo(inicial?.calculo));
   const [activo, setActivo] = useState(0);
   const [verTratamientos, setVerTratamientos] = useState(() => (inicial?.calculo?.materiales?.[0]?.tratamientos?.length || inicial?.calculo?.tratamientos?.length || 0) > 0);
   const [desarrolloAbierto, setDesarrolloAbierto] = useState(false);
@@ -158,7 +154,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
   const pideTC = necesitaTipoCambio(calc, moneda);
   const huecoInvalido = mat.forma === "tubo" && Number(mat.diametro) > 0 && Number(mat.diametroInterior) >= Number(mat.diametro);
   const simbolo = SIMBOLO[moneda];
-  const cantidad = Number(calc.cantidad) || 0;
+  const cantidad = Number(mat.cantidad) || 0;
   const porCantidad = cantidad > 1 ? ` (× ${cantidad})` : "";
   // Un tratamiento guardado que ya no está en la tabla se sigue mostrando para poder quitarlo.
   const filasTratamiento = [
@@ -206,14 +202,8 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
               <p className={TITULO}>Detalles del ítem</p>
               <div>
                 <label className={LBL}>Descripción del ítem</label>
-                <textarea autoFocus rows={3} value={descripcion} onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
+                <textarea autoFocus rows={4} value={descripcion} onChange={(e) => setDescripcion(e.target.value.toUpperCase())}
                   placeholder="Ej. SUJETADOR DE TOPE" className={`${INP} uppercase resize-none`} />
-              </div>
-              <div>
-                <label className={LBL}>Cantidad</label>
-                <input type="number" min="1" step="1" value={calc.cantidad} aria-label="Cantidad"
-                  onChange={(e) => setCalc((c) => ({ ...c, cantidad: e.target.value }))}
-                  className={`${INP} text-right ${Number(calc.cantidad) > 0 ? "" : "border-red-400 ring-1 ring-red-300"}`} />
               </div>
             </div>
 
@@ -222,7 +212,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
               <ul className="space-y-1">
                 {calc.materiales.map((m, i) => (
                   <li key={i} className="flex items-baseline gap-2 text-xs text-gray-600">
-                    <span className="flex-1 truncate">{i + 1}. {m.material || "Material"}</span>
+                    <span className="flex-1 truncate">{i + 1}. {m.material || "Material"}{Number(m.cantidad) > 1 ? ` × ${Number(m.cantidad)}` : ""}</span>
                     <span className="tabular-nums">{simbolo} {miles(totales.materiales[i].total, 2)}</span>
                   </li>
                 ))}
@@ -250,7 +240,6 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
                   </select>
                   <span className="flex-1 text-right text-sm text-gray-700 tabular-nums">{simbolo} {miles(totales.utilidad, 2)}</span>
                 </div>
-                {cantidad > 1 && <Linea label={`Total por ${cantidad} unidades`} valor={`${simbolo} ${miles(totales.total, 2)}`} />}
               </div>
               <div className="pt-2 border-t border-gray-200">
                 <p className="text-xs font-semibold text-gray-700">Precio unitario calculado</p>
@@ -292,6 +281,12 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="w-24 ml-auto">
+                <label className={LBL}>Cantidad</label>
+                <input type="number" min="1" step="1" name="cantidad" value={mat.cantidad} onChange={handleChange}
+                  aria-label="Cantidad del material"
+                  className={`${INP} text-right ${cantidad > 0 ? "" : "border-red-400 ring-1 ring-red-300"}`} />
               </div>
             </div>
             <div>
@@ -437,7 +432,7 @@ export default function CalculadoraPrecio({ inicial, moneda = "PEN", onAceptar, 
             Cancelar
           </button>
           <button type="button" onClick={aceptar} disabled={!valido}
-            title={valido ? "" : "Indica la cantidad y completa en cada material las medidas, la densidad y el costo por kilo y, si hay costos en otra moneda, el tipo de cambio"}
+            title={valido ? "" : "Completa en cada material la cantidad, las medidas, la densidad y el costo por kilo y, si hay costos en otra moneda, el tipo de cambio"}
             className="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-sky-700 transition font-medium disabled:opacity-50 whitespace-nowrap">
             Guardar cálculo
           </button>

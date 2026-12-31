@@ -93,9 +93,8 @@ test("calculoParaGuardar: materiales limpios, utilidad y precio calculado", () =
       desarrollo: [{ descripcion: " Pernos ", precio: "5" }, { descripcion: "", precio: "" }] },
   ], { utilidad: "20", tipoCambio: "3.4" }), "PEN");
   assert.deepEqual(guardado, {
-    cantidad: 1,
     materiales: [{
-      forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, densidadNombre: "Acero", material: "Acero A36",
+      cantidad: 1, forma: "redondo", diametro: 280, altura: 78, densidad: 7.85, densidadNombre: "Acero", material: "Acero A36",
       costoKg: 6, monedaCosto: "PEN", horasHombre: 10, horasMaquina: 0, desarrollo: [{ descripcion: "Pernos", precio: 5 }],
     }],
     utilidad: 20,
@@ -124,20 +123,28 @@ test("las tablas no repiten nombres", () => {
   }
 });
 
-test("cantidad: multiplica material y tratamiento; horas y desarrollo entran una vez", () => {
-  const m = { ...conTT, horasHombre: 120, horasMaquina: 80, desarrollo: [{ descripcion: "Pernos", precio: 50 }] };
-  const c = costosMaterial(m, "PEN", 3.4, 10);
-  assert.deepEqual(c, { material: 1498.86, tratamientos: 4246.78, horasHombre: 120, horasMaquina: 80, desarrollo: 50, total: 5995.65 });
-  const t = totalesCalculo(calc([m], { cantidad: "10", utilidad: 20, tipoCambio: 3.4 }), "PEN");
-  assert.deepEqual([t.costo, t.utilidad, t.total, t.precio], [5995.65, 1199.13, 7194.78, 719.48]);
+test("cantidad por material: multiplica su material y su tratamiento; horas y desarrollo entran una vez", () => {
+  const m = { ...conTT, cantidad: "10", horasHombre: 120, horasMaquina: 80, desarrollo: [{ descripcion: "Pernos", precio: 50 }] };
+  assert.deepEqual(costosMaterial(m, "PEN", 3.4),
+    { material: 1498.86, tratamientos: 4246.78, horasHombre: 120, horasMaquina: 80, desarrollo: 50, total: 5995.65 });
+  // Cada material con su cantidad: 10 del primero y 2 del redondo (226.22 c/u).
+  const t = totalesCalculo(calc([m, { ...redondo, cantidad: 2 }], { utilidad: 20, tipoCambio: 3.4 }), "PEN");
+  assert.deepEqual(t.materiales.map((x) => x.total), [5995.65, 452.43]);
+  assert.deepEqual([t.costo, t.utilidad, t.precio], [6448.08, 1289.62, 7737.7]);
 });
 
-test("cantidad: obligatoria y mayor que 0; se guarda con el cálculo", () => {
-  assert.equal(calculoValido(calc([bloque], { cantidad: "" }), "PEN"), false);
-  assert.equal(calculoValido(calc([bloque], { cantidad: 0 }), "PEN"), false);
-  assert.equal(calculoValido(calc([bloque], { cantidad: 3 }), "PEN"), true);
-  const g = calculoParaGuardar(calc([bloque], { cantidad: "3" }), "PEN");
-  assert.deepEqual([g.cantidad, g.precio], [3, 149.89]);
-  assert.equal(normalizarCalculo(g).cantidad, 3);
-  assert.equal(normalizarCalculo({ materiales: [bloque] }).cantidad, 1);
+test("cantidad por material: obligatoria y mayor que 0; se guarda en el material", () => {
+  assert.equal(materialValido({ ...bloque, cantidad: "" }), false);
+  assert.equal(materialValido({ ...bloque, cantidad: 0 }), false);
+  assert.equal(materialValido({ ...bloque, cantidad: 3 }), true);
+  const g = calculoParaGuardar(calc([{ ...bloque, cantidad: "3" }]), "PEN");
+  assert.deepEqual([g.materiales[0].cantidad, g.precio, "cantidad" in g], [3, 449.66, false]);
+  assert.equal(normalizarCalculo(g).materiales[0].cantidad, 3);
+  assert.equal(normalizarCalculo({ materiales: [bloque] }).materiales[0].cantidad, 1);
+});
+
+test("la cantidad que fue por ítem pasa a los materiales que no traen la suya", () => {
+  const n = normalizarCalculo({ cantidad: 10, materiales: [bloque, { ...redondo, cantidad: 2 }], utilidad: 20 });
+  assert.deepEqual(n.materiales.map((m) => m.cantidad), [10, 2]);
+  assert.equal("cantidad" in n, false);
 });

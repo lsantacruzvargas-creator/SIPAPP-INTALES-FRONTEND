@@ -131,19 +131,12 @@ export default function TablaItemsCotizacion({
     setCatalogoTarget(null);
   };
 
-  // El unitario calculado es el del lote entre su cantidad: se copian los dos para que el total cuadre.
-  const usarPrecioCalculado = (item) => onItemsChange(items.map(i => (i._key === item._key
-    ? { ...i, precio: precioDeCalculo(item.calculo, moneda), cantidad: item.calculo.cantidad || i.cantidad }
-    : i)));
-  const calculoAplicado = (item) => precioDeCalculo(item.calculo, moneda) === Number(item.precio)
-    && (!item.calculo.cantidad || item.calculo.cantidad === Number(item.cantidad));
-
   const agregarItemManual = () => onItemsChange([...items, itemVacioServicio()]);
 
   // El cálculo queda como borrador en el ítem: su precio no cambia hasta «usar precio».
   const aplicarCalculo = ({ descripcion, calculo }) => {
     onItemsChange(calculadora.key == null
-      ? [...items, { ...itemVacioServicio(), descripcion, cantidad: calculo.cantidad, calculo }]
+      ? [...items, { ...itemVacioServicio(), descripcion, calculo }]
       : items.map(i => (i._key === calculadora.key ? { ...i, descripcion, calculo } : i)));
     setCalculadora(null);
   };
@@ -378,14 +371,13 @@ export default function TablaItemsCotizacion({
                         className={`w-full text-right ${editableItem(item) ? INP : "bg-transparent border-transparent text-sm px-2 py-1"} ${intentoGuardar && precioInvalido(item) ? "border-red-400 ring-1 ring-red-300" : ""}`} />
                       {item.calculo && (
                         <p className="mt-1 text-right text-xs text-gray-500 tabular-nums whitespace-nowrap">
-                          Calculado: {precioDeCalculo(item.calculo, moneda).toFixed(2)}{item.calculo.cantidad > 1 ? ` × ${item.calculo.cantidad}` : ""}
+                          Calculado: {precioDeCalculo(item.calculo, moneda).toFixed(2)}
                         </p>
                       )}
                       {editableItem(item) && (
                         <div className="mt-0.5 flex justify-end gap-2 text-xs whitespace-nowrap">
-                          {item.calculo && !calculoAplicado(item) && (
-                            <button type="button" onClick={() => usarPrecioCalculado(item)}
-                              title="Copia el precio unitario calculado y su cantidad a la fila"
+                          {item.calculo && precioDeCalculo(item.calculo, moneda) !== Number(item.precio) && (
+                            <button type="button" onClick={() => handleItem(item._key, "precio", precioDeCalculo(item.calculo, moneda))}
                               className="font-medium text-sky-700 hover:text-sky-900 transition">
                               usar precio
                             </button>
